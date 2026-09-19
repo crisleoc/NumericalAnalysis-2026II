@@ -1,0 +1,14 @@
+services:
+  pluto:
+    build: .
+    ports:
+      - "1234:1234"
+    volumes:
+      - .:/workspace
+      - julia-depot:/root/.julia
+    environment:
+      JULIA_DEPOT_PATH: /root/.julia
+    command: julia --project=. scripts/serve.jl
+
+volumes:
+  julia-depot:

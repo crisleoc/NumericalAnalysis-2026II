@@ -1,0 +1,3 @@
+build/
+.julia/
+.DS_Store
