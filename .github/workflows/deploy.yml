@@ -27,7 +27,7 @@ jobs:
       - name: Export notebooks
         run: julia --project=. scripts/export.jl
       - name: Validate exported site
-        run: test -s build/index.html && test -s build/hello.html
+        run: test -s build/index.html && test -s build/hello.html && test -s build/punto-flotante.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: build

@@ -1,39 +1,65 @@
-# Pluto notebooks
+# Pluto Web Workspace
 
-Entorno reproducible para desarrollar cuadernos [Pluto.jl](https://plutojl.org/) y publicarlos como HTML estático en GitHub Pages.
+Entorno reproducible para crear, ejecutar y publicar cuadernillos de
+[Pluto.jl](https://plutojl.org/) con Julia 1.11.
+
+## Cuadernillos
+
+- `hello.jl`: introduccion a Julia, la reactividad de Pluto y conceptos basicos de analisis numerico.
+- `punto-flotante.jl`: estudio experimental sobre precision, redondeo y algoritmos de suma.
 
 ## Desarrollo local
 
-Requiere Docker y Docker Compose:
+### Con Julia instalada
+
+Inicia Pluto con:
+
+```bash
+julia --project=. scripts/serve.jl
+```
+
+Abre `http://localhost:1234` y selecciona un cuadernillo. Si el puerto esta ocupado, usa otro:
+
+```bash
+PLUTO_PORT=1235 julia --project=. scripts/serve.jl
+```
+
+### Con Docker
 
 ```bash
 docker compose up --build
 ```
 
-Abre `http://localhost:1234` y selecciona un notebook dentro de `notebooks/`. Los cambios del workspace se reflejan en el contenedor.
+Luego abre `http://localhost:1234`.
 
-Para exportar el sitio localmente:
+## Exportar el sitio
 
-```bash
-docker compose run --rm pluto julia --project=. scripts/export.jl
-```
-
-El resultado queda en `build/`.
-
-## Publicación
-
-El workflow `.github/workflows/deploy.yml` exporta todos los notebooks de `notebooks/` y los publica en GitHub Pages en cada push a `main`.
-
-En la configuración del repositorio, establece **Settings > Pages > Source** como **GitHub Actions**.
-
-Después, sube los cambios a la rama `main`. El workflow se ejecutará automáticamente y la URL
-publicada aparecerá en la ejecución del workflow y en **Settings > Pages**.
-
-Para probar el HTML generado antes de subirlo:
+El siguiente comando ejecuta y exporta todos los cuadernillos, y genera tambien la pagina raiz:
 
 ```bash
 julia --project=. scripts/export.jl
+```
+
+Los archivos HTML quedan en `build/`. Para previsualizarlos como un sitio estatico:
+
+```bash
 python3 -m http.server 8000 --directory build
 ```
 
 Abre `http://localhost:8000`.
+
+## GitHub Pages
+
+El workflow `.github/workflows/deploy.yml` exporta los cuadernillos y publica `build/` en cada push a `main`.
+
+1. En GitHub, abre **Settings > Pages**.
+2. En **Source**, selecciona **GitHub Actions**.
+3. Sube los cambios a `main`:
+
+```bash
+git add .
+git commit -m "Update Pluto notebooks"
+git push origin main
+```
+
+La URL publicada aparece en la ejecucion del workflow y en **Settings > Pages**. El directorio `build/` no se versiona porque se genera durante el despliegue.
