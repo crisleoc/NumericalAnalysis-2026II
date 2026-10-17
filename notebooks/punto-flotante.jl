@@ -35,7 +35,7 @@ md"""
 
 ---
 
-*Cristian Leonardo Castañeda Olarte* \
+*Cristian Leonardo Castañeda Olarte* & *Alan Ryan Cheyne Gómez* \
 *Universidad Nacional de Colombia* \
 *Análisis Numérico I* \
 *Septiembre de 2026*
