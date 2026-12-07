@@ -24,13 +24,53 @@ Abre `http://localhost:1234` y selecciona un cuadernillo. Si el puerto esta ocup
 PLUTO_PORT=1235 julia --project=. scripts/serve.jl
 ```
 
+### Aplicacion Python
+
+Desde la raiz del repositorio, crea el entorno e instala las dependencias:
+
+```powershell
+py -m venv project/.venv
+.\project\.venv\Scripts\Activate.ps1
+python -m pip install -r project/requirements.txt
+```
+
+Desde `project/`, inicia la aplicacion:
+
+```powershell
+Set-Location project
+python -m streamlit run app.py
+```
+
+La aplicacion abre en `http://localhost:8501`.
+En otra terminal, activa el mismo entorno, entra a `project/` y ejecuta las pruebas:
+
+```powershell
+.\project\.venv\Scripts\Activate.ps1
+Set-Location project
+python -m pytest
+```
+
 ### Con Docker
 
 ```bash
 docker compose up --build
 ```
 
-Luego abre `http://localhost:1234`.
+El contenedor instala Julia y las dependencias Python. Pluto queda disponible en
+`http://localhost:1234`. Para iniciar la aplicacion Python en otra terminal:
+
+```bash
+docker compose exec -w /workspace/project pluto python -m streamlit run app.py --server.address=0.0.0.0
+```
+
+Abre `http://localhost:8501`. Para ejecutar las pruebas Python:
+
+```bash
+docker compose exec -w /workspace/project pluto python -m pytest
+```
+
+Al abrir el repositorio en VS Code, tambien puedes usar **Reopen in Container**
+para trabajar con ambos runtimes y las extensiones Julia y Python configuradas.
 
 ## Exportar el sitio
 
@@ -63,3 +103,5 @@ git push origin main
 ```
 
 La URL publicada aparece en la ejecucion del workflow y en **Settings > Pages**. El directorio `build/` no se versiona porque se genera durante el despliegue.
+
+GitHub Pages publica los cuadernillos estáticos, pero no puede ejecutar la aplicación Streamlit. Para desplegar el proyecto Python en Streamlit Community Cloud, sigue las instrucciones de [project/README.md](./project/README.md#deploy-en-streamlit-community-cloud).

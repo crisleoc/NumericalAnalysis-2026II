@@ -1,16 +1,22 @@
 {
-    "name": "Pluto notebooks",
+    "name": "Julia and Python",
     "dockerComposeFile": "../compose.yaml",
     "service": "pluto",
     "workspaceFolder": "/workspace",
     "forwardPorts": [
-        1234
+        1234,
+        8501
     ],
     "customizations": {
         "vscode": {
             "extensions": [
-                "julialang.language-julia"
-            ]
+                "julialang.language-julia",
+                "ms-python.python"
+            ],
+            "settings": {
+                "julia.environmentPath": "${workspaceFolder}",
+                "python.defaultInterpreterPath": "/opt/venv/bin/python"
+            }
         }
     }
 }
