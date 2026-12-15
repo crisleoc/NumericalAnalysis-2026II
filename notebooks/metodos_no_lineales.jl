@@ -464,6 +464,17 @@ md"""
 **Tabla teórica de factores lineales** (calculada con las fórmulas anteriores):
 """
 
+# ╔═╡ 19bd76b2-ef70-5b30-b704-252f65985c3a
+begin
+    DataFrame([(k = k,
+                Newton = (k - 1) / k,
+                Steffensen = (k - 1) / k,
+                Halley = (k - 1) / (k + 1),
+                Shamanskii_m2 = shamanskii_linear_factor(k, 2),
+                Shamanskii_m3 = shamanskii_linear_factor(k, 3),
+                Shamanskii_m5 = shamanskii_linear_factor(k, 5)) for k in 2:6])
+end
+
 # ╔═╡ 082a1324-c35f-560d-bc0e-9119e374c147
 md"""
 ## II.9 Resumen comparativo y eficiencia
@@ -1247,17 +1258,6 @@ begin
     cum_cost(res::SolveResult; w1::Real = 1.0, w2::Real = 1.0) = [h[1] + w1 * h[2] + w2 * h[3] + h[4] for h in res.hist]
 end
 
-# ╔═╡ 19bd76b2-ef70-5b30-b704-252f65985c3a
-begin
-    DataFrame([(k = k,
-                Newton = (k - 1) / k,
-                Steffensen = (k - 1) / k,
-                Halley = (k - 1) / (k + 1),
-                Shamanskii_m2 = shamanskii_linear_factor(k, 2),
-                Shamanskii_m3 = shamanskii_linear_factor(k, 3),
-                Shamanskii_m5 = shamanskii_linear_factor(k, 5)) for k in 2:6])
-end
-
 # ╔═╡ 90f35680-e755-5ae7-ba74-c32319f1e433
 begin
     "Tabla de iteraciones de una ejecución (``n``, ``x_n`` con 25 cifras, ``f(x_n)``, error, razón de errores y orden observado)."
@@ -1527,6 +1527,48 @@ begin
     type_of(key::String) = key == "f32" ? Float32 : (key == "f64" ? Float64 : BigFloat)
 end
 
+# ╔═╡ cae0c5dc-e186-5879-9c51-2890510a20fb
+begin
+    ej_bis = run_method(SPECS["f1"], Bisection(), Float64; rule = StopRule(maxiter = 8, detect_stagnation = false))
+    iteration_table(ej_bis; with_order = false)
+end
+
+# ╔═╡ 6462a29b-c25e-553a-86b6-34ecb6d647fa
+begin
+    ej_fp = run_method(SPECS["f3"], FixedPoint(1), Float64; x0 = 1.0, rule = StopRule(maxiter = 10, detect_stagnation = false))
+    iteration_table(ej_fp; with_order = false)
+end
+
+# ╔═╡ ecb3b0fa-d252-5549-8798-394b8839e2a4
+begin
+    ej_newton = run_method(SPECS["f1"], Newton(), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 7, detect_stagnation = false))
+    iteration_table(ej_newton)
+end
+
+# ╔═╡ 8c0fb5df-cd52-53c8-b1ab-2028725d7cef
+begin
+    ej_sec = run_method(SPECS["f1"], Secant(), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 9, detect_stagnation = false))
+    iteration_table(ej_sec)
+end
+
+# ╔═╡ 5755d43b-18c1-525a-9b46-be6bc5d35f2e
+begin
+    ej_stef = run_method(SPECS["f1"], Steffensen(:identity), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 8, detect_stagnation = false))
+    iteration_table(ej_stef)
+end
+
+# ╔═╡ 3a8e7427-5617-5dd6-be37-afb2f020dc6f
+begin
+    ej_hal = run_method(SPECS["f1"], Halley(), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 5, detect_stagnation = false))
+    iteration_table(ej_hal)
+end
+
+# ╔═╡ cf3efad7-039e-5516-8eaa-a92f9f092c83
+begin
+    ej_sha = run_method(SPECS["f1"], Shamanskii(2), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 5, detect_stagnation = false))
+    iteration_table(ej_sha)
+end
+
 # ╔═╡ 46f13bf9-1676-5fdd-a5d0-9abd73eb5d12
 begin
     const ROOT_CACHE = Dict{Symbol,BigFloat}()
@@ -1568,48 +1610,6 @@ begin
             solve(m, p, x0v; x1 = x1, bracket = bracket, rule = rule)
         end
     end
-end
-
-# ╔═╡ cae0c5dc-e186-5879-9c51-2890510a20fb
-begin
-    ej_bis = run_method(SPECS["f1"], Bisection(), Float64; rule = StopRule(maxiter = 8, detect_stagnation = false))
-    iteration_table(ej_bis; with_order = false)
-end
-
-# ╔═╡ 6462a29b-c25e-553a-86b6-34ecb6d647fa
-begin
-    ej_fp = run_method(SPECS["f3"], FixedPoint(1), Float64; x0 = 1.0, rule = StopRule(maxiter = 10, detect_stagnation = false))
-    iteration_table(ej_fp; with_order = false)
-end
-
-# ╔═╡ ecb3b0fa-d252-5549-8798-394b8839e2a4
-begin
-    ej_newton = run_method(SPECS["f1"], Newton(), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 7, detect_stagnation = false))
-    iteration_table(ej_newton)
-end
-
-# ╔═╡ 8c0fb5df-cd52-53c8-b1ab-2028725d7cef
-begin
-    ej_sec = run_method(SPECS["f1"], Secant(), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 9, detect_stagnation = false))
-    iteration_table(ej_sec)
-end
-
-# ╔═╡ 5755d43b-18c1-525a-9b46-be6bc5d35f2e
-begin
-    ej_stef = run_method(SPECS["f1"], Steffensen(:identity), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 8, detect_stagnation = false))
-    iteration_table(ej_stef)
-end
-
-# ╔═╡ 3a8e7427-5617-5dd6-be37-afb2f020dc6f
-begin
-    ej_hal = run_method(SPECS["f1"], Halley(), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 5, detect_stagnation = false))
-    iteration_table(ej_hal)
-end
-
-# ╔═╡ cf3efad7-039e-5516-8eaa-a92f9f092c83
-begin
-    ej_sha = run_method(SPECS["f1"], Shamanskii(2), BigFloat; x0 = 1.0, rule = StopRule(maxiter = 5, detect_stagnation = false))
-    iteration_table(ej_sha)
 end
 
 # ╔═╡ 0022236f-1e89-5128-b21a-1eb1e9c6a6b2
