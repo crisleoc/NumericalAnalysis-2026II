@@ -24,6 +24,9 @@ notebooks = sort(filter(endswith(".jl"), readdir(notebooks_dir)))
 descriptions = Dict(
     "hello.jl" => "Julia, Pluto y calculo numerico.",
     "punto-flotante.jl" => "Precision y errores de redondeo.",
+    "metodos_no_lineales.jl" => "Métodos no lineales y encontrar raíces.",
+    "runge_interpolacion_pluto.jl" => "Interpolación y fenómeno de Runge.",
+    "opt_no_lineales.jl" => "Soluciones ecuaciones no lineales.",
 )
 
 cards = join([

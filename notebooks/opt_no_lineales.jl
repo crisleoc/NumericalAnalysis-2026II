@@ -1,0 +1,2211 @@
+### A Pluto.jl notebook ###
+# v1.1.0
+
+using Markdown
+using InteractiveUtils
+
+# ╔═╡ cf7f9203-53c5-4ebf-8cdb-9ae0b947cbe6
+using PlutoUI
+
+# ╔═╡ 1206dd40-b43a-4a8f-896e-9e1716d331b5
+using Plots
+
+# ╔═╡ 14f13a96-92db-4ba1-9034-5d807edf30d2
+using Roots
+
+# ╔═╡ e3856642-2109-49b6-b2fd-ce6524b2bbdc
+using NLsolve
+
+# ╔═╡ 46610522-afb3-4245-8432-549a178bc1c6
+PlutoUI.TableOfContents(title="Ecuaciones No Lineales", aside=true)
+
+# ╔═╡ e004abc9-3a10-4987-998e-bd48671779f4
+md"""Este cuaderno está en construcción y puede ser modificado en el futuro para mejorar su contenido. En caso de comentarios o sugerencias, por favor escribir a **labmatecc_bog@unal.edu.co**
+
+Tu participación es fundamental para hacer de este curso una experiencia aún mejor."""
+
+# ╔═╡ d579e509-76e5-4fc1-a9c4-021cde3040b2
+md"""# Ecuaciones No Lineales — Cuadernillo Resuelto
+
+**Este cuaderno está basado en actividades del curso Análisis numérico I de la Universidad Nacional de Colombia, sede Bogotá, dictado por el profesor Juan Galvis en 2022-2.**
+
+Elaborado originalmente por Juan Galvis, Francisco Gómez y Yessica Trujillo.
+
+**Soluciones de los problemas realizadas por:** Cristian Leonardo Castañeda Olarte. *(Todos los problemas planteados al final del cuadernillo ya cuentan con su implementación, análisis y verificación numérica).*
+"""
+
+# ╔═╡ 89fa214c-29e3-4b6c-be2a-27dea6108a7c
+md"""Usaremos las siguientes librerías:"""
+
+# ╔═╡ f39cdf3d-4df8-4b5f-a8aa-993959e8b3a7
+md"""# Introducción
+Dada una función $f:\mathbb{R}\to\mathbb{R}$, las raíces de la función 
+$f(x)$ son los valores de $x$ para los cuales $f(x)=0$.
+
+Existen varios métodos numéricos para encontrar estas raíces, cada uno con sus propias características, ventajas y desventajas. Entre los métodos más conocidos y utilizados se encuentran el método de bisección, el método de Newton, el método de la secante y el método del punto fijo, lo cuales se abordarán en este cuaderno."""
+
+# ╔═╡ 04659b96-16eb-44a2-a410-b2f784941b73
+md"""# Métodos para ecuaciones no lineales"""
+
+# ╔═╡ ec765514-563e-4745-8728-4647b0102c64
+md"""## Método de bisección
+
+Si $f$ es una función continua en el intervalo $[a, b]$ y se cumple que $f(a)f(b) < 0$, entonces debe existir al menos un punto donde $f$ se anule en el intervalo $(a, b)$. Esto es porque $f(a)f(b) < 0$ indica que la función cambia de signo dentro del intervalo $[a, b]$, garantizando al menos una raíz. Esto es consecuencia del teorema del valor intermedio para funciones continuas, que afirma que si $f$ es continua en $[a, b]$ y se cumple la desigualdad $f(a) < y < f(b)$, entonces existe algún $x \in (a, b)$ tal que $f(x) = y$.
+
+El método de bisección se basa en este principio de la siguiente manera: si $f(a)f(b) < 0$, se calcula el punto medio $c = \frac{a+b}{2}$ y se verifica si $f(a)f(c) < 0$. Si es así, entonces la función $f$ tiene una raíz en $[a, c]$. Luego, se redefine $c$ como $b$ y se repite el proceso con el nuevo intervalo $[a, b]$, cuyo tamaño es la mitad del intervalo original.
+"""
+
+# ╔═╡ 9397a936-09f3-4a98-9b3b-45504e8c9450
+md"""El algoritmo de bisección, ver [1], se puede escribir de la siguiente manera:"""
+
+# ╔═╡ 7b0c3510-cc80-4db7-97cd-ecef42d80ae8
+md"""**ALGORITMO de Bisección**:
+
+1. **input:** $a, b, M, \delta, \epsilon$
+2.   $\hspace{0.5cm}u= f(a)$
+3.   $\hspace{0.5cm}v= f(b)$
+4.   $\hspace{0.5cm}e=b-a$
+5.   $\hspace{0.5cm}$**if** $\text{sig}(u)\neq\text{sig}(v)$
+6.   $\hspace{1cm}$**for** $k=1,2,\cdots, M$ **do**
+7.   $\hspace{1.5cm}e=e/2$
+8.   $\hspace{1.5cm}c=a+e$
+9.   $\hspace{1.5cm}w=f(c)$
+10.   $\hspace{1.5cm}$**if** $|e|<\delta$ o $|w|<\epsilon$
+11.   $\hspace{2cm}$**stop**
+12.   $\hspace{1.5cm}$**if** $\text{sig}(w)\neq\text{sig}(u)$ **then**
+13.   $\hspace{2cm} b=c, v=w$
+14.   $\hspace{1.5cm}$ **else**
+15.   $\hspace{2cm} a=c, u=w$ 
+16.   $\hspace{1.5cm}$ **end if**
+17.   $\hspace{1cm}$ **end for**
+17.   $\hspace{0.5cm}$ **end if**
+18.   **output:** $a,b,c,e,w,k$
+"""
+
+# ╔═╡ 228d61ce-1c20-4ede-be3a-805dc1279f06
+md"""Presentaremos una implementación del pseudocódigo de bisección en el texto guía. En particular resolvemos la ecuación $\exp(x)-\sin(x)=0$.
+
+Primero definimos una función para $\exp(x)-\sin(x)$, de la siguiente manera:"""
+
+# ╔═╡ de39af04-f7d0-478c-9029-d54876cd3fff
+function mifun(x)
+  	y=exp(x)-sin(x)
+  	return y
+end
+
+# ╔═╡ d3442470-c30d-4cd9-b502-c10e76dd0c94
+md"""Podemos hacer una gráfica para tener una idea de los parámetros del método de bisección. """
+
+# ╔═╡ 8bcd0bc7-67e3-4c5f-a245-b7066f35e450
+let
+	a,b=-20,2
+	x = a:(b-a)/1000:b
+	y= mifun.(x)
+	plot(x, y*0,ls=:dash,label="y=0",lw=4)
+	plot!(x, y, label="y=exp(x)-sin(x)",lw=5)
+end
+
+# ╔═╡ 16c7778c-f6c8-43be-93aa-a87fe8ed0231
+md"""De lo anterior se observa que la función tiene varios ceros, centrémonos en el cero que se observa en el $[-4,-3]$."""
+
+# ╔═╡ 43a87dfe-7161-41d3-900b-1c6052424fd7
+let
+	a,b=-4,-3
+	x = a:(b-a)/1000:b
+	y= mifun.(x)
+	plot(x, y*0,ls=:dash,label="y=0",lw=4)
+	plot!(x, y, label="Función",lw=5)
+end
+
+# ╔═╡ f7ab358b-6bd7-4e23-bfaf-71433a6c1529
+md"""El siguiente código implementa el método de bisección para la función anterior usando como datos de entrada $[-4,-3]$, es decir, $a=-4, b=-3$, con una tolerancia a la longitud del intervalo y al valor absoluto del residuo de $10^{-8}$."""
+
+# ╔═╡ 56dda227-0d41-480a-b699-c4a23a9d473d
+begin
+	a,b,M,delb,epsb=-4,-3,100,1E-10,1E-10
+	println("a=",a,", b=",b,", M=",M,", deltab=",delb,", epsb=",epsb)
+	u=mifun(a)
+	v=mifun(b)
+	e=b-a
+	k=1;
+	c=a+e
+	w=mifun(c)
+	if sign(u)!=sign(v)
+    	while (k <= M && abs(e)>delb && abs(w)>epsb )
+        	e=e/2
+        	println("c=",c)
+        	if sign(w)!=sign(u)
+            	b=c
+            	v=w
+          	else
+            	a=c
+            	u=w
+        	end
+        	k=k+1;
+        	c=a+e
+        	w=mifun(c)
+    	end 
+	end
+    println("k=",k,", w=f(c)=",w, ", e=",e)
+end
+
+# ╔═╡ 38a66945-ace2-4237-bfe4-cbec75334d0c
+md"""Observe que en la iteración $33$ el programa finaliza con la aproximación $-3.1830630120821297$, con una longitud del intervalo de $|e|\approx 2.3\times 10^{-10}$ y un residuo de $|w|\approx 8.7\times 10^{-11}$.
+"""
+
+# ╔═╡ 353d752c-5f19-4b8d-937b-7957cd93187a
+md"""## Método de Newton
+
+Nuevamente tenemos una función cuyos ceros deben determinarse numéricamente. Sea $r$ un cero de $f(x)$ y $x$ una aproximación a $r$. Si $f''(x)$ existe y es continua, el teorema de Taylor nos dice que:
+
+$0 = f(r) = f(x + h) = f(x) + h f'(x) + O(h^2),$
+
+donde $h = r - x$. Si $h$ es pequeño, es decir, si $x$ está cerca de $r$, es razonable ignorar el término $O(h^2)$ y resolver el resto de la ecuación para $h$. En consecuencia, se tiene que
+
+$h = -\frac{f(x)}{f'(x)}.$
+
+Si $x$ está cerca de $r$, entonces $x - \frac{f(x)}{f'(x)}$ debería estar aún más cerca de $r$. El método de Newton comienza con una estimación $x_0$ de $r$ a partir de la cual se define una sucesión de aproximaciones:
+
+$x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)}, \quad (n \geq 0).$
+"""
+
+# ╔═╡ 005f3a2c-49af-4521-83f5-1326672e3cb1
+md"""El método de Newton, como se describe en [1], puede expresarse de la siguiente manera:"""
+
+# ╔═╡ 25f153d6-978e-4600-ad45-d3eeb177b0f5
+md"""**ALGORITMO de Newton**:
+
+1. **input:** $x_0, M, \delta, \epsilon, f, f'$
+2.   $\hspace{0.5cm}v= f(x_0)$
+5.   $\hspace{0.5cm}$**if** $|v|<\epsilon$
+4.   $\hspace{1cm}$**stop**
+6.   $\hspace{0.5cm}$**for** $k=1,2,\cdots, M$ **do**
+7.   $\hspace{1cm}w=f'(x_0)$
+8.   $\hspace{1cm}x_1=x_0-\frac{v}{w}$
+10.   $\hspace{1cm}$**if** $|x_1-x_0|<\delta$ o $|v|<\delta$
+11.   $\hspace{1.5cm}$**stop**
+12.   $\hspace{1cm} x_0=x_1$
+16.   $\hspace{0.5cm}$ **end for**
+18.   **output:** $x_0, v, k$
+"""
+
+# ╔═╡ 968e60ec-9a37-4f19-aa61-66dda6d476af
+md"""La siguiente función es la implementación del método de Newton."""
+
+# ╔═╡ 7944e30b-1027-4e2f-84d7-0f181a0ee3f2
+function minewton(f,fp,x0,myeps,mydel,max_iter)
+    #=f(x)=0 usando newton xn=xa-f(xa)/fp(xa)
+    ----------
+    f : función
+    fp : Derivada
+    x0 : Aproximación inicial
+    epsilon : Tolerancia residuo.
+    M : Número maximo de iteraciones
+    ----------
+    =#
+    x = x0
+    n=1
+    while n<=max_iter
+        fx = f(x)
+        if abs(fx) < myeps
+            print("residuo f(x(",n,"))=",fx)
+            return x
+        end
+        fpx = fp(x)
+        if fpx == 0
+            print("Derivada nula. Error!")
+            return None
+        end
+        x = x - fx/fpx
+        println( "x(",n,")=",x)
+        if abs(x-x0) < mydel
+            print("incremento delta(",n,")=",fx)
+            return x
+        end
+        x0=x
+        n=n+1
+    end
+    if n==max_iter
+        print("Número maximo de iteraciones")
+    end 
+    return x0
+end
+
+# ╔═╡ 42a107a7-9580-4cf6-b5f4-e4eea839c347
+md"""Nuevamente, resolvamos la ecuación $\exp(x)-\sin(x)=0$.
+
+Primero definimos una función para $\exp(x)-\sin(x)$:"""
+
+# ╔═╡ 02cb42da-8f6b-4e5d-ba7d-4398fb6d3980
+function f(x)
+    return exp(x)-sin(x)
+end
+
+# ╔═╡ 236bca72-777c-4af6-a774-52d62cad7f4b
+md"""A continuación se define una función para la primera derivada de $f(x).$"""
+
+# ╔═╡ 362ef2e9-a25e-4893-a1b9-5f0c48f2e654
+function fp(x)
+    return exp(x)-cos(x)
+end
+
+# ╔═╡ 6c25997a-4416-4f44-953b-10317762308f
+md"""Considerando $x_0=-3.5$ se obtiene que una raíz de $f(x)$ es:"""
+
+# ╔═╡ 980c0806-20ee-4e24-a4d0-381014629b84
+minewton(f,fp,-3.5,1e-10,1e-10,10)
+
+# ╔═╡ 46951107-d3df-4c91-803b-c1c01a32ee85
+md"""## Punto Fijo
+
+El método del punto fijo es una técnica iterativa para encontrar un punto fijo de una función $F(x)$. Un punto $x^*$ es un punto fijo de $F(x)$ si cumple la condición $F(x^*) = x^*$.
+
+Consideremos el método iterativo dado por
+
+$x_{n+1} = F(x_n).$
+Observe que si $F(x)$ es continua en el intervalo de interés, entonces el método convergerá al punto fijo $x^*$ bajo ciertas condiciones de convergencia, como la condición de contracción.
+
+Por ejemplo, si usamos la función $F(x)$ definida como
+
+$F(x) = x - \frac{f(x)}{f'(x)},$
+la iteración de punto fijo asociada es
+
+$x_{n+1} = x_n - \frac{f(x_n)}{f'(x_n)},$
+que corresponde al método de Newton. En este caso, el método de Newton es un caso específico de iteración de punto fijo, donde la función $F(x)$ está diseñada para encontrar las raíces de la función $f(x)$ mediante la mejora sucesiva de la aproximación inicial $x_0$.
+"""
+
+# ╔═╡ dfb9a3f7-101a-43f8-a81c-6ee0c94d2817
+md"""**Teorema:**
+Sea $F:[a,b]\to [a,b]$ una aplicación contractiva, entonces $F$ tiene un único punto fijo y la sucesión definida por $x_{n+1} = F(x_n)$ converge al único punto fijo.
+
+La demostración de este Teorema se encuentra en [1].
+"""
+
+# ╔═╡ c4e84845-4856-46bf-9374-f999b9ed1000
+md"""Nuevamente, resolvamos la ecuación $\exp(x)-\sin(x)=0$.
+
+Primero definimos una función para $x + \exp(x)-\sin(x)$:"""
+
+# ╔═╡ 55d01383-5a2e-4a0b-9b75-d6a88dadeaff
+function miFpf(x)
+  y=x+exp(x)-sin(x)
+end
+
+# ╔═╡ 31ceae5c-0f34-460e-9948-8e65e2cbdd56
+md"""Ahora inciemos en el punto $(x_0, 0)=(-4,0)$, e iteremos $10$ veces para hallar el cero de la función."""
+
+# ╔═╡ c162422f-01c5-4ace-b580-4a1f7a162af5
+begin
+	x0=-4
+	for n=1:10
+  		x1=miFpf(x0)
+  		x0=x1
+  		println("x=",x1)
+	end
+end
+
+# ╔═╡ 329b7bfc-86dd-4312-8323-9627c9e9a17b
+md"""# Paquetes
+
+En Julia, las librerías $\texttt{Roots}$ y $\texttt{NLsolve}$ son herramientas para resolver problemas numéricos relacionados con ecuaciones, como hallar ceros de ecuaciones lineales y no lineales.
+
+La librería $\texttt{Roots}$ está diseñada para encontrar las raíces (o ceros) de funciones de una sola variable. Se utiliza para resolver ecuaciones de la forma $f(x)=0$. Esta librería ofrece varios métodos numéricos para la búsqueda de raíces, incluyendo el método de Bisección, el método de Newton, el método de la Secante y el método de Regula Falsi: Un método que combina aspectos de la bisección y la secante, ver [2]."""
+
+# ╔═╡ 463422ed-d182-40d2-9b9c-a677c8486951
+md"""A continuación se presenta el siguiente ejemplo:"""
+
+# ╔═╡ 674c9c17-db7c-4d37-b152-c0ef4eede8da
+f1(x)=exp(x)-sin(x) #Definimos la función
+
+# ╔═╡ 9afb8fce-a3a4-4513-ab74-dac3d11fce35
+x=fzero(f1,-4,-3) #Hallamos la raíz en el intervalo [-4,-3]
+
+# ╔═╡ e8caf112-73c6-4338-a625-0e365fd776ec
+md"""La librería $\texttt{NLsolve}$ se utiliza para resolver sistemas de ecuaciones no lineales. Es útil para problemas en los que se busca encontrar un vector $x$ tal que el sistema de ecuaciones no lineales $F(x)=0$ sea satisfecho, donde $F$ es una función vectorial que devuelve un vector de valores. Los principales métodos que usa son el método de Newton-Raphson y el método de Levenberg-Marquardt, ver [3]."""
+
+# ╔═╡ 5e0cc28f-6dfb-4c90-8979-418c93548084
+md"""A continuación se presenta el siguiente ejemplo:"""
+
+# ╔═╡ ad0d9818-b39e-4134-93a8-4605d7f1923b
+function fv(F,x) #Definimos el sistema de ecuaciones no lineales
+    F[1]=x[1]^2+x[2]^2-1
+    F[2]=(x[1]-2)^2+x[2]^2-1
+end
+
+# ╔═╡ 41bc79c1-0f36-4d3e-a01f-d3145ff9d5b2
+nlsolve(fv,[0.0;0.0]) #Hallamos la solución considerando como punto inicial el punto (0,0)
+
+# ╔═╡ cb85dcf9-9239-4adb-945c-d1eef172350f
+md"""# Problemas"""
+
+# ╔═╡ d84f09c7-43b8-415f-92b5-6dff03a0392a
+md"""**Problema (Kelley)** Considere el método de Shamanskii de orden $m$ definido de la siguiente manera. Dado $x_n$ calcule $x_{n+1}$ usando $m$ pasos del método de la cuerda, esto es, 
+
+$z_1=x_n-f(x_n)/f'(x_n)$
+
+$z_{j+1}=z_{j}-f(z_j)/f'(x_n), \hspace{0.5cm}1\leq j\leq m-1,$
+
+$x_{n+1}=z_{m}.$
+
+Observe que se avanza $m$ pasos sin actualiar la derivada en el punto. Implemente el método para un order $m$ definido por el usuario y verifique su código con una ecuación escalar. """
+
+# ╔═╡ a1000001-0000-4000-8000-000000000001
+md"""### Solución — Problema 1: Método de Shamanskii
+
+En cada iteración externa $n$, el método de Shamanskii evalúa $f'(x_n)$ **una sola vez** y ejecuta $m$ pasos consecutivos del método de la cuerda usando esa misma pendiente fija. Para raíces simples, el orden teórico de convergencia es $p = m + 1$ (recuperando el método de Newton cuando $m = 1$), usando $m$ evaluaciones de $f$ y $1$ evaluación de $f'$ por iteración externa.
+
+A continuación implementamos `shamanskii(f_fn, fp_fn, x0, m; ...)` guardando el historial de iteraciones y el conteo exacto de evaluaciones de $f$ y $f'$:"""
+
+# ╔═╡ a1000001-0000-4000-8000-000000000002
+function shamanskii(f_fn, fp_fn, x0::Real, m::Integer;
+                    atol::Real=1e-12, xtol::Real=1e-12, maxiter::Integer=100)
+	@assert m >= 1 "El orden m debe ser >= 1"
+	x_curr = float(x0)
+	hist = typeof(x_curr)[x_curr]
+	evals_f = 0
+	evals_fp = 0
+	fx = f_fn(x_curr)
+	evals_f += 1
+
+	if abs(fx) < atol
+		return (root=x_curr, converged=true, iters=0,
+		        evals_f=evals_f, evals_fp=evals_fp,
+		        history=hist, reason=:atol_inicial)
+	end
+
+	for iter in 1:maxiter
+		fpx = fp_fn(x_curr)
+		evals_fp += 1
+		if !isfinite(fpx) || fpx == 0
+			return (root=x_curr, converged=false, iters=iter - 1,
+			        evals_f=evals_f, evals_fp=evals_fp,
+			        history=hist, reason=:derivada_nula)
+		end
+
+		z = x_curr - fx / fpx
+		for _ in 1:(m - 1)
+			if !isfinite(z)
+				return (root=z, converged=false, iters=iter,
+				        evals_f=evals_f, evals_fp=evals_fp,
+				        history=hist, reason=:no_finito)
+			end
+			fz = f_fn(z)
+			evals_f += 1
+			z = z - fz / fpx
+		end
+
+		if !isfinite(z)
+			return (root=z, converged=false, iters=iter,
+			        evals_f=evals_f, evals_fp=evals_fp,
+			        history=hist, reason=:no_finito)
+		end
+
+		dx = abs(z - x_curr)
+		x_curr = z
+		push!(hist, x_curr)
+		fx = f_fn(x_curr)
+		evals_f += 1
+
+		if abs(fx) < atol && dx < xtol
+			return (root=x_curr, converged=true, iters=iter,
+			        evals_f=evals_f, evals_fp=evals_fp,
+			        history=hist, reason=:convergencia)
+		end
+	end
+
+	return (root=x_curr, converged=false, iters=maxiter,
+	        evals_f=evals_f, evals_fp=evals_fp,
+	        history=hist, reason=:max_iter)
+end
+
+# ╔═╡ a1000001-0000-4000-8000-000000000003
+let
+	f_verif(x) = exp(x) - sin(x)
+	fp_verif(x) = exp(x) - cos(x)
+	x_ini = -3.5
+
+	println("Verificación de Shamanskii en f(x) = exp(x) - sin(x), x0 = $x_ini")
+	println(rpad("m", 4), rpad("Conv", 7), rpad("Iters", 7), rpad("Eval f", 8), rpad("Eval f'", 9), rpad("Raíz", 22), "|f(raíz)|")
+	println("-"^75)
+	for m in 1:4
+		res = shamanskii(f_verif, fp_verif, x_ini, m)
+		println(
+			rpad(m, 4),
+			rpad(res.converged, 7),
+			rpad(res.iters, 7),
+			rpad(res.evals_f, 8),
+			rpad(res.evals_fp, 9),
+			rpad(round(res.root, digits=15), 22),
+			abs(f_verif(res.root))
+		)
+	end
+end
+
+# ╔═╡ 8fd0c8b2-3acd-4e3f-ac3b-7ee3794e0c81
+md"""**Problema (Kelley, Iterative methods for linear and non linear equations)** Resuelva las siguientes ecuaciones $f(x)=0$ usando el método de newton, el método de la secante (para este inicie la iteración en $x_{-1}$ con $x_{-1}=0.99x_0$) y el método de Shamanskii con $m=2,3,4$. Comente los resultados. Puede hacer tablas o plots con las iteraciones.
+
+
+1.   $f(x)=\cos(x)-x$,  $\quad x_0=.5$.
+2.   $f(x)=\arctan(x)$,  $\quad x_0=1$.
+3.   $f(x)=\sin(x)$, $\quad  x_0=3$.
+4.   $f(x)=x^2$,  $\quad  x_0=.5$.
+5.   $f(x)=x^2+1$,  $\quad  x_0=10$.
+
+"""
+
+# ╔═╡ a2000001-0000-4000-8000-000000000001
+md"""### Solución — Problema 2: Comparación de Newton, Secante y Shamanskii ($m=2,3,4$)
+
+Implementamos primero el método de la secante (`secante_metodo`) usando dos puntos iniciales $x_{-1} = 0.99 x_0$ y $x_0$ (evaluando $f$ una vez por iteración después de la inicialización), y comparamos Newton ($m=1$ en Shamanskii), Secante y Shamanskii ($m=2,3,4$) con tolerancias `atol = 1e-12`, `xtol = 1e-12` y `maxiter = 100`."""
+
+# ╔═╡ a2000001-0000-4000-8000-000000000002
+function secante_metodo(f_fn, x_prev::Real, x0::Real;
+                        atol::Real=1e-12, xtol::Real=1e-12, maxiter::Integer=100)
+	x_m1 = float(x_prev)
+	x_n = float(x0)
+	hist = typeof(x_n)[x_n]
+	evals_f = 0
+
+	f_m1 = f_fn(x_m1); evals_f += 1
+	f_n  = f_fn(x_n);  evals_f += 1
+
+	if abs(f_n) < atol && abs(x_n - x_m1) < xtol
+		return (root=x_n, converged=true, iters=0,
+		        evals_f=evals_f, evals_fp=0,
+		        history=hist, reason=:atol_inicial)
+	end
+
+	for iter in 1:maxiter
+		denom = f_n - f_m1
+		if !isfinite(denom) || denom == 0
+			return (root=x_n, converged=false, iters=iter - 1,
+			        evals_f=evals_f, evals_fp=0,
+			        history=hist, reason=:denominador_nulo)
+		end
+
+		x_next = x_n - f_n * (x_n - x_m1) / denom
+		if !isfinite(x_next)
+			return (root=x_next, converged=false, iters=iter,
+			        evals_f=evals_f, evals_fp=0,
+			        history=hist, reason=:no_finito)
+		end
+
+		dx = abs(x_next - x_n)
+		x_m1, f_m1 = x_n, f_n
+		x_n = x_next
+		push!(hist, x_n)
+		f_n = f_fn(x_n); evals_f += 1
+
+		if abs(f_n) < atol && dx < xtol
+			return (root=x_n, converged=true, iters=iter,
+			        evals_f=evals_f, evals_fp=0,
+			        history=hist, reason=:convergencia)
+		end
+	end
+
+	return (root=x_n, converged=false, iters=maxiter,
+	        evals_f=evals_f, evals_fp=0,
+	        history=hist, reason=:max_iter)
+end
+
+# ╔═╡ a2000001-0000-4000-8000-000000000003
+let
+	casos_kelley = [
+		("1) cos(x) - x", x -> cos(x) - x, x -> -sin(x) - 1, 0.5),
+		("2) arctan(x)",  x -> atan(x),    x -> 1 / (1 + x^2), 1.0),
+		("3) sin(x)",     x -> sin(x),     x -> cos(x), 3.0),
+		("4) x^2",        x -> x^2,        x -> 2x, 0.5),
+		("5) x^2 + 1",    x -> x^2 + 1,    x -> 2x, 10.0),
+	]
+
+	subplots = []
+	for (titulo, fn, fpn, x_ini) in casos_kelley
+		resultados = [
+			("Newton",       shamanskii(fn, fpn, x_ini, 1)),
+			("Secante",      secante_metodo(fn, 0.99 * x_ini, x_ini)),
+			("Shamanskii 2", shamanskii(fn, fpn, x_ini, 2)),
+			("Shamanskii 3", shamanskii(fn, fpn, x_ini, 3)),
+			("Shamanskii 4", shamanskii(fn, fpn, x_ini, 4)),
+		]
+
+		println("\n=== $titulo (x0 = $x_ini) ===")
+		println(rpad("Método", 14), rpad("Conv", 7), rpad("Iters", 7), rpad("Eval(f,f')", 13), rpad("x_final", 18), "|f(x_final)|")
+		println("-"^78)
+		for (nombre, r) in resultados
+			ev_str = "($(r.evals_f),$(r.evals_fp))"
+			println(
+				rpad(nombre, 14),
+				rpad(r.converged, 7),
+				rpad(r.iters, 7),
+				rpad(ev_str, 13),
+				rpad(round(r.root, sigdigits=10), 18),
+				round(abs(fn(r.root)), sigdigits=4)
+			)
+		end
+
+		p = plot(title=titulo, xlabel="Iteración n", ylabel=titulo == "5) x^2 + 1" ? "|f(x_n)|" : "|f(x_n)| (log)",
+		         yscale=:log10, legend=:topright)
+		for (nombre, r) in resultados
+			residuos = [max(abs(fn(val)), 1e-16) for val in r.history]
+			max_pts = min(length(residuos), 45)
+			plot!(p, 0:(max_pts - 1), residuos[1:max_pts], marker=:circle, markersize=2.5, label=nombre)
+		end
+		push!(subplots, p)
+	end
+
+	plot(subplots..., layout=(3, 2), size=(920, 900))
+end
+
+# ╔═╡ a2000001-0000-4000-8000-000000000004
+md"""**Comentarios sobre los resultados del Problema 2:**
+
+1. **$f(x) = \cos(x) - x$, $x_0 = 0.5$:** Raíz simple $r \approx 0.7390851332$. Como $f'(r) = -\sin(r) - 1 \neq 0$, todos los métodos convergen rápidamente a precisión máquina: Newton en $5$ iteraciones, Secante en $6$ y Shamanskii con $m = 2, 3, 4$ en $4, 3, 3$ iteraciones externas respectivamente. Aunque Shamanskii reduce el número de iteraciones externas y evaluaciones de $f'$ al crecer $m$, el costo en evaluaciones totales de $f$ aumenta ($6 \to 9 \to 10 \to 13$).
+2. **$f(x) = \arctan(x)$, $x_0 = 1$:** La raíz única es $r = 0$, con $f''(0) = 0$ (punto de inflexión), lo que otorga convergencia **cúbica** asintótica a Newton. El punto $x_0 = 1$ está dentro de la cuenca de convergencia ($|x_0| < 1.3917$), por lo que todos los métodos convergen ($6$ iteraciones para Newton, $7$ para Secante, $5, 4, 4$ para Shamanskii $m=2,3,4$). Con $m \ge 2$, la pendiente inicial $f'(1) = 0.5$ es menor que $f'(0) = 1$, por lo que los pasos internos de cuerda oscilan alrededor de $0$ antes de actualizar la derivada.
+3. **$f(x) = \sin(x)$, $x_0 = 3$:** $x_0 = 3$ está muy cerca de la raíz simple $r = \pi \approx 3.14159265359$, donde además $f''(\pi) = 0$. Newton converge en apenas $4$ iteraciones (orden cúbico local), Secante en $5$ y Shamanskii ($m=2,3,4$) en $3$ iteraciones.
+4. **$f(x) = x^2$, $x_0 = 0.5$:** La raíz $r = 0$ tiene **multiplicidad $2$** ($f(0) = f'(0) = 0$, $f''(0) = 2$). Se pierde la convergencia superlineal: Newton ($x_{n+1} = x_n / 2$) converge solo **linealmente** con razón $1/2$ ($39$ iteraciones), la Secante converge linealmente con razón $(\sqrt{5}-1)/2 \approx 0.618$ ($55$ iteraciones), y Shamanskii reduce la razón lineal por iteración externa ($28, 24, 21$ iteraciones para $m=2,3,4$), pero sigue siendo lineal y con un costo alto de evaluaciones de $f$ ($57, 73, 85$).
+5. **$f(x) = x^2 + 1$, $x_0 = 10$:** No posee raíces reales ($f(x) \ge 1$ para todo $x \in \mathbb{R}$). Todos los métodos fracasan al alcanzar el máximo de iteraciones: Newton y Secante saltan erráticamente cerca del vértice sin converger, mientras que Shamanskii ($m=2,3,4$) puede amplificar el alejamiento cuando $f'(x_n) = 2x_n$ se acerca a cero, disparando $|f(x_n)|$ hasta $\sim 10^{11}$ para $m=4$."""
+
+# ╔═╡ 3be34b2a-3752-44a1-aaf2-3647896d9c9e
+md"""**Problema (Quarteroni, Saleri, Gervasio)** Considere un plano cuya pendiente varía con tasa constante $\omega$ y un punto de masa quieto en el tiempo $t=0$. En el tiempo $t>0$ su posición es dada por
+$s(t,\omega)= \frac{g}{2\omega^2}\Big[ \sinh(\omega t)-\sin(\omega t) \Big]$
+donde $g=9.8 \frac{m}{s^2}$. Suponga que el objeto se ha movido $1$ metro en un segundo, calcule el valor correspondiente de $\omega$ con $12$ decimales exactos. """
+
+# ╔═╡ a3000001-0000-4000-8000-000000000001
+md"""### Solución — Problema 3: Plano con pendiente variable
+
+Para $t = 1\text{ s}$, $s(1, \omega) = 1\text{ m}$ y $g = 9.8\text{ m/s}^2$, buscamos $\omega > 0$ tal que:
+$$F_3(\omega) = \frac{g}{2\omega^2}\big(\sinh(\omega) - \sin(\omega)\big) - 1 = 0.$$
+Su derivada es:
+$$F_3'(\omega) = \frac{g}{2\omega^3}\Big[\omega\big(\cosh(\omega) - \cos(\omega)\big) - 2\big(\sinh(\omega) - \sin(\omega)\big)\Big].$$
+Mediante expansión de Taylor en $\omega \to 0^+$, $\sinh(\omega) - \sin(\omega) = \frac{\omega^3}{3} + O(\omega^7)$, por lo que $s(1,\omega) \approx \frac{g}{6}\omega \approx 1.6333\,\omega$. Así, $\omega_0 = 0.6$ es un punto inicial muy cercano a la raíz (y $s(1,\omega)$ es estrictamente creciente para $\omega > 0$, garantizando unicidad). Verificamos además en `BigFloat` (256 bits) para garantizar los 12 decimales exactos."""
+
+# ╔═╡ a3000001-0000-4000-8000-000000000002
+let
+	g = 9.8
+	F3(w)  = (g / (2 * w^2)) * (sinh(w) - sin(w)) - 1.0
+	F3p(w) = (g / (2 * w^3)) * (w * (cosh(w) - cos(w)) - 2 * (sinh(w) - sin(w)))
+
+	res64 = shamanskii(F3, F3p, 0.6, 1; atol=1e-15, xtol=1e-15, maxiter=50)
+
+	w_big = setprecision(BigFloat, 256) do
+		g_b = BigFloat("9.8")
+		fb(w)  = (g_b / (2 * w^2)) * (sinh(w) - sin(w)) - one(BigFloat)
+		fbp(w) = (g_b / (2 * w^3)) * (w * (cosh(w) - cos(w)) - 2 * (sinh(w) - sin(w)))
+		wb = BigFloat("0.6")
+		for _ in 1:12
+			wb = wb - fb(wb) / fbp(wb)
+		end
+		wb
+	end
+
+	err_abs = abs(BigFloat(res64.root) - w_big)
+	println("Float64  (Newton, $(res64.iters) iters): ω = ", res64.root)
+	println("BigFloat (256 bits):       ω = ", string(w_big)[1:min(36, end)])
+	println("Error absoluto |ω_64 - ω_exacta| ≈ ", Float64(err_abs))
+	println("Valor con 12 decimales exactos: ω ≈ ", round(Float64(w_big), digits=12))
+
+	ws = range(0.05, 1.2, length=300)
+	p = plot(ws, F3.(ws), lw=3, label="F₃(ω) = s(1,ω) - 1",
+	         xlabel="ω (rad/s)", ylabel="F₃(ω)",
+	         title="Posición menos 1 m en t = 1 s")
+	hline!(p, [0.0], ls=:dash, color=:gray, label="y = 0")
+	scatter!(p, [res64.root], [0.0], ms=6, label="ω* ≈ $(round(res64.root, digits=12))")
+	p
+end
+
+# ╔═╡ 547e2260-633e-4b63-9735-5bc11721bbf7
+md"""**Problema (Quarteroni, Saleri, Gervasio)** La longitud máxima de una varilla que se puede arrastrar de un extremo a otro deslizandola por un pasillo es 
+
+$L=\frac{l_2}{\sin(\pi-\gamma-\alpha)}+\frac{l_1}{\sin(\alpha)},$
+donde $\alpha$ es la solución de la ecuación
+
+$l_2 \frac{\cos(\pi-\gamma-\alpha)}{\sin^2(\pi-\gamma-\alpha)}-l_1\frac{\cos(\alpha)}{\sin^2(\alpha)}=0.$
+Calcule $\alpha$ cuando $l_2=10$, $l_1=8$ y $\gamma=\frac{3\pi}{5}$. ¿Cuántos decimales puede garantizar para $\alpha$ y $L$?"""
+
+# ╔═╡ a4000001-0000-4000-8000-000000000001
+md"""### Solución — Problema 4: Varilla en un pasillo
+
+Con $l_2 = 10$, $l_1 = 8$ y $\gamma = \frac{3\pi}{5}$, el dominio geométrico válido es $\alpha \in (0, \pi - \gamma) = \left(0, \frac{2\pi}{5}\right)$. La ecuación dada coincide exactamente con $L'(\alpha) = 0$, cuya derivada segunda es:
+$$L''(\alpha) = l_2 \frac{1 + \cos^2(\pi - \gamma - \alpha)}{\sin^3(\pi - \gamma - \alpha)} + l_1 \frac{1 + \cos^2(\alpha)}{\sin^3(\alpha)} > 0 \quad \forall\,\alpha \in (0, \pi - \gamma),$$
+por lo que $L(\alpha)$ es estrictamente convexa y posee un único mínimo en $(0, \frac{2\pi}{5})$.
+
+**Análisis de decimales garantizables en `Float64`:**
+- Para $\alpha$: por condicionamiento de raíces simples, $|\hat{\alpha} - \alpha^*| \approx \frac{|L'(\hat{\alpha})|}{L''(\alpha^*)}$. En `Float64`, el residuo mínimo alcanzable por redondeo es $|L'(\hat{\alpha})| \sim 10^{-14}$ y $L''(\alpha^*) \approx 146.45$, lo que produce un error $|\hat{\alpha} - \alpha^*| \lesssim 10^{-16}$ (se garantizan **15 decimales exactos** en `Float64`).
+- Para $L$: dado que $L'(\alpha^*) = 0$, el error propagado por la incertidumbre en $\alpha$ es cuadrático:
+  $$L(\hat{\alpha}) - L(\alpha^*) \approx \frac{1}{2} L''(\alpha^*) (\hat{\alpha} - \alpha^*)^2 \sim 10^{-30},$$
+  que es despreciable frente al error de redondeo propio de evaluar $L$ en `Float64` ($\operatorname{eps}(30.55) \approx 3.55 \times 10^{-15}$). Por ello, en `Float64` se garantizan **14 decimales** para $L$ (15–16 cifras significativas), y cualquier cantidad mayor usando `BigFloat`."""
+
+# ╔═╡ a4000001-0000-4000-8000-000000000002
+let
+	l2, l1, gam = 10.0, 8.0, 3 * pi / 5
+	L_var(a)   = l2 / sin(pi - gam - a) + l1 / sin(a)
+	Lp_var(a)  = l2 * cos(pi - gam - a) / sin(pi - gam - a)^2 - l1 * cos(a) / sin(a)^2
+	Lpp_var(a) = l2 * (1 + cos(pi - gam - a)^2) / sin(pi - gam - a)^3 + l1 * (1 + cos(a)^2) / sin(a)^3
+
+	a0 = (pi - gam) / 2
+	res4 = shamanskii(Lp_var, Lpp_var, a0, 1; atol=1e-15, xtol=1e-15, maxiter=50)
+	a_f64 = res4.root
+	L_f64 = L_var(a_f64)
+
+	(a_big, L_big) = setprecision(BigFloat, 256) do
+		l2b, l1b = BigFloat(10), BigFloat(8)
+		gamb = BigFloat(3) * BigFloat(pi) / 5
+		Lb(a)   = l2b / sin(BigFloat(pi) - gamb - a) + l1b / sin(a)
+		Lpb(a)  = l2b * cos(BigFloat(pi) - gamb - a) / sin(BigFloat(pi) - gamb - a)^2 - l1b * cos(a) / sin(a)^2
+		Lppb(a) = l2b * (1 + cos(BigFloat(pi) - gamb - a)^2) / sin(BigFloat(pi) - gamb - a)^3 + l1b * (1 + cos(a)^2) / sin(a)^3
+		ab = (BigFloat(pi) - gamb) / 2
+		for _ in 1:15
+			ab = ab - Lpb(ab) / Lppb(ab)
+		end
+		(ab, Lb(ab))
+	end
+
+	err_a = Float64(abs(BigFloat(a_f64) - a_big))
+	err_L = Float64(abs(BigFloat(L_f64) - L_big))
+
+	println("Float64  (Newton, $(res4.iters) iters): α = $a_f64 rad ($(rad2deg(a_f64))°), L = $L_f64")
+	println("BigFloat (256 bits):       α = ", string(a_big)[1:min(36, end)], ", L = ", string(L_big)[1:min(36, end)])
+	println("|L'(α_64)| = ", abs(Lp_var(a_f64)), ", L''(α_64) = ", Lpp_var(a_f64))
+	println("Error real |α_64 - α_big| = ", err_a, "  (cota |L'|/L'' ≈ ", abs(Lp_var(a_f64)) / Lpp_var(a_f64), ")")
+	println("Error real |L_64 - L_big| = ", err_L, "  (eps(L) = ", eps(L_f64), ")")
+
+	alphas = range(0.18, (pi - gam) - 0.18, length=300)
+	p1 = plot(alphas, L_var.(alphas), lw=3, label="L(α)", xlabel="α (rad)", ylabel="L", title="Longitud máxima de la varilla")
+	scatter!(p1, [a_f64], [L_f64], ms=6, label="Mínimo (α*, L*)")
+	p2 = plot(alphas, Lp_var.(alphas), lw=3, label="L'(α)", xlabel="α (rad)", ylabel="L'(α)", title="Condición L'(α) = 0")
+	hline!(p2, [0.0], ls=:dash, color=:gray, label="y = 0")
+	scatter!(p2, [a_f64], [0.0], ms=6, label="α* ≈ $(round(a_f64, digits=8))")
+	plot(p1, p2, layout=(1, 2), size=(900, 380))
+end
+
+# ╔═╡ 535082de-ea95-4a45-8f43-0016919e450c
+md"""**Problema** Seleccione alguno de los métodos implementados en julia para resolver ecuaciones o sistemas de ecuaciones. Describa el método implementado con el mayor detalle posible. 
+
+Si usa Python selecciones dos de los métodos en https://docs.scipy.org/doc/scipy-0.13.0/reference/optimize.html en la sección Root finding, diga cual es el método numérico implementado (e.g, similar a newton, usa derivadas, no usa derivadas, combina varios métodos, llama alguna otra subrutina conocida encontrada en netlib, cuales son las tolerancias por defecto, etc)  y para cada uno de los métodos seleccionados implementar un ejemplo numérico con una ecuación escalar o una ecuación vectorial según sea el caso. Imprima la solución calculada asi como alguna informacion adicional (residuo, cantidad de iteraciones, etc). 
+
+Si usa MatLab seleccione dos de entre los métodos como fsolve, froot, fzero, roots, o similares (https://la.mathworks.com/help/optim/systems-of-nonlinear-equations.html). Análogamente para octave (https://octave.org/doc/v4.2.0/Solvers.html), julia, etc."""
+
+# ╔═╡ a5000001-0000-4000-8000-000000000001
+md"""### Solución — Problema 5: Métodos implementados en Julia (`Roots.jl` y `NLsolve.jl`)
+
+Analizamos en detalle dos métodos representativos de las librerías de Julia ya cargadas en este cuaderno: uno escalar (`Roots.Order0` y su comparación con `Roots.Brent`) y uno vectorial para sistemas no lineales (`NLsolve` con `:trust_region` y `:newton`).
+
+#### 1. `Roots.jl`: `Order0()` (método por defecto de `find_zero(f, x0)`) y `Roots.Brent()`
+- **Naturaleza del método (`Order0()`):** Es un algoritmo híbrido **libre de derivadas** inspirado en el botón `SOLVE` de la calculadora HP-34C. Comienza ejecutando pasos del **método de la Secante** (`Roots.Secant` / `Order1`, orden $\varphi \approx 1.618$, $1$ evaluación de $f$ por paso). Si durante la iteración detecta un cambio de signo (un intervalo encerrante $[a, b]$ con $f(a)f(b) < 0$), conmuta automáticamente al método encerrado **`AlefeldPotraShi()`** (Algoritmo 4.1 de Alefeld, Potra y Shi, 1995), que combina interpolación cuadrática de Newton, un paso de doble secante y respaldo de bisección para garantizar convergencia con orden $2 + \sqrt{5} \approx 4.236$ en $3$ evaluaciones por paso (índice de eficiencia $\approx 1.618$).
+- **Alternativa encerrada (`Roots.Brent()`):** Implementa el método clásico de Brent–Dekker: intenta primero interpolación cuadrática inversa (con 3 puntos) o paso de la secante si falla, y cae a bisección si el paso candidato sale del subintervalo de seguridad o no reduce suficientemente la longitud del intervalo.
+- **Tolerancias y criterios de parada por defecto (`Roots.default_tolerances`):**
+  - `xatol = eps(real(T))`, `xrtol = eps(real(T))` (para `Float64`, $\approx 2.22 \times 10^{-16}$).
+  - `atol = 4 * eps(real(float(S)))`, `rtol = 4 * eps(real(float(S)))` ($\approx 8.88 \times 10^{-16}$ en `Float64`).
+  - `maxiters = 40`, `strict = false` (si detiene por criterio en $x$, verifica que $|f(x_n)|$ cumpla una tolerancia relajada $\Delta^{1/3}$).
+
+#### 2. `NLsolve.jl`: `nlsolve(F, x0; method=:trust_region)` y `method=:newton`
+- **Método por defecto (`:trust_region`):** Implementa el algoritmo de **Región de Confianza con trayectoria *Dogleg*** (Powell) y **autoescalado** (`autoscale = true`, escalando cada componente con la norma acumulada de la columna correspondiente del Jacobiano).
+  - Si no se provee Jacobiano analítico, lo aproxima por defecto mediante diferencias finitas centrales (`autodiff = :central`).
+  - En cada paso resuelve el subproblema cuadrático $\min_{\|D p\|_2 \le \Delta} \frac{1}{2}\|F(x_k) + J(x_k) p\|_2^2$ combinando el paso de Gauss–Newton $p_i = -J^{-1} F$ (o su pseudoinversa de Moore–Penrose vía SVD si $J$ es singular) y el punto de Cauchy $p_c$ a lo largo del gradiente $-\nabla (\frac{1}{2}\|F\|^2) = -J^T F$.
+  - Evalúa la razón de reducción real vs. predicha $\rho = \frac{\|F(x_k)\|_2^2 - \|F(x_k+p)\|_2^2}{\|F(x_k)\|_2^2 - \|F(x_k)+J p\|_2^2}$: acepta el paso si $\rho > \eta = 10^{-4}$ y ajusta el radio $\Delta$ (lo reduce a la mitad si $\rho < 0.1$ o lo amplía hasta $2\|D p\|_2$ si $\rho \ge 0.9$).
+- **Variante `:newton`:** Calcula $p_k = -J(x_k)^{-1} F(x_k)$ (con regularización diagonal $(J^T J + \lambda I)$ si $J$ es singular) y aplica búsqueda de línea (`linesearch = LineSearches.Static()` por defecto, es decir $\alpha = 1$) sobre la función mérito $\phi(x) = \frac{1}{2}\|F(x)\|_2^2$.
+- **Tolerancias por defecto (`nlsolve`):** `xtol = 0.0`, `ftol = 1e-8`, `iterations = 1000`. Se declara convergencia cuando $\|x_k - x_{k-1}\|_2 \le \texttt{xtol}$ o $\|F(x_k)\|_\infty \le \texttt{ftol}$."""
+
+# ╔═╡ a5000001-0000-4000-8000-000000000002
+let
+	println("--- 1) Ecuación escalar con Roots.jl: exp(x) - sin(x) = 0 ---")
+	f_esc(x) = exp(x) - sin(x)
+
+	tr0 = Roots.Tracks()
+	r_order0 = find_zero(f_esc, -3.5, Order0(); tracks=tr0)
+	println("Roots.Order0(x0 = -3.5): raíz = ", r_order0,
+	        ", |f(raíz)| = ", abs(f_esc(r_order0)),
+	        ", iteraciones = ", tr0.steps,
+	        ", evals(f) = ", tr0.fncalls)
+
+	trb = Roots.Tracks()
+	r_brent = find_zero(f_esc, (-4.0, -3.0), Roots.Brent(); tracks=trb)
+	println("Roots.Brent([-4, -3]):   raíz = ", r_brent,
+	        ", |f(raíz)| = ", abs(f_esc(r_brent)),
+	        ", iteraciones = ", trb.steps,
+	        ", evals(f) = ", trb.fncalls)
+
+	println("\n--- 2) Sistema vectorial 2x2 con NLsolve.jl ---")
+	println("Sistema: x1^2 + x2^2 - 4 = 0,  exp(x1) + x2 - 1 = 0,  x0 = [1.0, 1.0]")
+	function sis_vec!(F_out, x_in)
+		F_out[1] = x_in[1]^2 + x_in[2]^2 - 4.0
+		F_out[2] = exp(x_in[1]) + x_in[2] - 1.0
+	end
+
+	res_tr = nlsolve(sis_vec!, [1.0, 1.0]; method=:trust_region, store_trace=true)
+	res_nw = nlsolve(sis_vec!, [1.0, 1.0]; method=:newton, store_trace=true)
+
+	println("\n[NLsolve :trust_region]")
+	println(res_tr)
+	println("\n[NLsolve :newton]")
+	println(res_nw)
+end
+
+# ╔═╡ 6a857c08-ee35-4731-b2d2-1477f7cf7a90
+md"""# Referencias 
+[1] Kincaid, D., & Cheney, W. (2002). Numerical analysis: Mathematics of scientific computing. American Mathematical Society.
+
+[2] JuliaMath. (n.d.). Roots.jl (Version 0.10.0) [Software]. GitHub. https://github.com/JuliaMath/Roots.jl
+
+[3] JuliaNLSolvers. (n.d.). NLsolve.jl [Software]. GitHub. https://github.com/JuliaNLSolvers/NLsolve.jl"""
+
+# ╔═╡ 00000000-0000-0000-0000-000000000001
+PLUTO_PROJECT_TOML_CONTENTS = """
+[deps]
+NLsolve = "2774e3e8-f4cf-5e23-947b-6d7e65073b56"
+Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+Roots = "f2b01f46-fcfa-551c-844a-d8ac1e96c665"
+
+[compat]
+NLsolve = "~4.5.1"
+Plots = "~1.40.13"
+PlutoUI = "~0.7.62"
+Roots = "~2.1.8"
+"""
+
+# ╔═╡ 00000000-0000-0000-0000-000000000002
+PLUTO_MANIFEST_TOML_CONTENTS = """
+# This file is machine-generated - editing it directly is not advised
+
+julia_version = "1.11.9"
+manifest_format = "2.0"
+project_hash = "9b31dee72e5836b00ad29c80667a24b457531ecc"
+
+[[deps.AbstractPlutoDingetjes]]
+deps = ["Pkg"]
+git-tree-sha1 = "6e1d2a35f2f90a4bc7c2ed98079b2ba09c35b83a"
+uuid = "6e696c72-6542-2067-7265-42206c756150"
+version = "1.3.2"
+
+[[deps.Accessors]]
+deps = ["CompositionsBase", "ConstructionBase", "Dates", "InverseFunctions", "MacroTools"]
+git-tree-sha1 = "0ba8f4c1f06707985ffb4804fdad1bf97b233897"
+uuid = "7d9f7c33-5ae7-4f3b-8dc6-eff91059b697"
+version = "0.1.41"
+
+    [deps.Accessors.extensions]
+    AxisKeysExt = "AxisKeys"
+    IntervalSetsExt = "IntervalSets"
+    LinearAlgebraExt = "LinearAlgebra"
+    StaticArraysExt = "StaticArrays"
+    StructArraysExt = "StructArrays"
+    TestExt = "Test"
+    UnitfulExt = "Unitful"
+
+    [deps.Accessors.weakdeps]
+    AxisKeys = "94b1ba4f-4ee9-5380-92f1-94cde586c3c5"
+    IntervalSets = "8197267c-284f-5f27-9208-e0e47529a953"
+    LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+    Requires = "ae029012-a4dd-5104-9daa-d747884805df"
+    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+    StructArrays = "09ab397b-f2b6-538f-b94a-2f83cf4a842a"
+    Test = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+    Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
+[[deps.Adapt]]
+deps = ["LinearAlgebra", "Requires"]
+git-tree-sha1 = "cde29ddf7e5726c9fb511f340244ea3481267608"
+uuid = "79e6a3ab-5dfb-504d-930d-738a2a938a0e"
+version = "3.7.2"
+
+    [deps.Adapt.extensions]
+    AdaptStaticArraysExt = "StaticArrays"
+
+    [deps.Adapt.weakdeps]
+    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[[deps.AliasTables]]
+deps = ["PtrArrays", "Random"]
+git-tree-sha1 = "9876e1e164b144ca45e9e3198d0b689cadfed9ff"
+uuid = "66dad0bd-aa9a-41b7-9441-69ab47430ed8"
+version = "1.1.3"
+
+[[deps.ArgTools]]
+uuid = "0dad84c5-d112-42e6-8d28-ef12dabb789f"
+version = "1.1.2"
+
+[[deps.ArrayInterface]]
+deps = ["Adapt", "LinearAlgebra", "Requires", "SparseArrays", "SuiteSparse"]
+git-tree-sha1 = "16267cf279190ca7c1b30d020758ced95db89cd0"
+uuid = "4fba245c-0d91-5ea0-9b3e-6abc04ee57a9"
+version = "7.5.1"
+
+    [deps.ArrayInterface.extensions]
+    ArrayInterfaceBandedMatricesExt = "BandedMatrices"
+    ArrayInterfaceBlockBandedMatricesExt = "BlockBandedMatrices"
+    ArrayInterfaceCUDAExt = "CUDA"
+    ArrayInterfaceGPUArraysCoreExt = "GPUArraysCore"
+    ArrayInterfaceStaticArraysCoreExt = "StaticArraysCore"
+    ArrayInterfaceTrackerExt = "Tracker"
+
+    [deps.ArrayInterface.weakdeps]
+    BandedMatrices = "aae01518-5342-5314-be14-df237901396f"
+    BlockBandedMatrices = "ffab5731-97b5-5995-9138-79e8c1846df0"
+    CUDA = "052768ef-5323-5732-b1bb-66c8b64840ba"
+    GPUArraysCore = "46192b85-c4d5-4398-a991-12ede77f4527"
+    StaticArraysCore = "1e83bf80-4336-4d27-bf5d-d5a4f845583c"
+    Tracker = "9f7883ad-71c0-57eb-9f7f-b5c9e6d3789c"
+
+[[deps.Artifacts]]
+uuid = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
+version = "1.11.0"
+
+[[deps.Base64]]
+uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
+version = "1.11.0"
+
+[[deps.BitFlags]]
+git-tree-sha1 = "0691e34b3bb8be9307330f88d1a3c3f25466c24d"
+uuid = "d1d4a3ce-64b1-5f1a-9ba4-7e7e69966f35"
+version = "0.1.9"
+
+[[deps.Bzip2_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "1b96ea4a01afe0ea4090c5c8039690672dd13f2e"
+uuid = "6e34b625-4abd-537c-b88f-471c36dfa7a0"
+version = "1.0.9+0"
+
+[[deps.Cairo_jll]]
+deps = ["Artifacts", "Bzip2_jll", "CompilerSupportLibraries_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll", "JLLWrappers", "LZO_jll", "Libdl", "Pixman_jll", "Xorg_libXext_jll", "Xorg_libXrender_jll", "Zlib_jll", "libpng_jll"]
+git-tree-sha1 = "2ac646d71d0d24b44f3f8c84da8c9f4d70fb67df"
+uuid = "83423d85-b0ee-5818-9007-b63ccbeb887a"
+version = "1.18.4+0"
+
+[[deps.ChainRulesCore]]
+deps = ["Compat", "LinearAlgebra"]
+git-tree-sha1 = "1713c74e00545bfe14605d2a2be1712de8fbcb58"
+uuid = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+version = "1.25.1"
+weakdeps = ["SparseArrays"]
+
+    [deps.ChainRulesCore.extensions]
+    ChainRulesCoreSparseArraysExt = "SparseArrays"
+
+[[deps.CodecZlib]]
+deps = ["TranscodingStreams", "Zlib_jll"]
+git-tree-sha1 = "962834c22b66e32aa10f7611c08c8ca4e20749a9"
+uuid = "944b1d66-785c-5afd-91f1-9de20f533193"
+version = "0.7.8"
+
+[[deps.ColorSchemes]]
+deps = ["ColorTypes", "ColorVectorSpace", "Colors", "FixedPointNumbers", "PrecompileTools", "Random"]
+git-tree-sha1 = "403f2d8e209681fcbd9468a8514efff3ea08452e"
+uuid = "35d6a980-a343-548e-a6ea-1d62b119f2f4"
+version = "3.29.0"
+
+[[deps.ColorTypes]]
+deps = ["FixedPointNumbers", "Random"]
+git-tree-sha1 = "b10d0b65641d57b8b4d5e234446582de5047050d"
+uuid = "3da002f7-5984-5a60-b8a6-cbb66c0b333f"
+version = "0.11.5"
+
+[[deps.ColorVectorSpace]]
+deps = ["ColorTypes", "FixedPointNumbers", "LinearAlgebra", "Requires", "Statistics", "TensorCore"]
+git-tree-sha1 = "a1f44953f2382ebb937d60dafbe2deea4bd23249"
+uuid = "c3611d14-8923-5661-9e6a-0046d554d3a4"
+version = "0.10.0"
+weakdeps = ["SpecialFunctions"]
+
+    [deps.ColorVectorSpace.extensions]
+    SpecialFunctionsExt = "SpecialFunctions"
+
+[[deps.Colors]]
+deps = ["ColorTypes", "FixedPointNumbers", "Reexport"]
+git-tree-sha1 = "64e15186f0aa277e174aa81798f7eb8598e0157e"
+uuid = "5ae59095-9a9b-59fe-a467-6f913c188581"
+version = "0.13.0"
+
+[[deps.CommonSolve]]
+git-tree-sha1 = "0eee5eb66b1cf62cd6ad1b460238e60e4b09400c"
+uuid = "38540f10-b2f7-11e9-35d8-d573e4eb0ff2"
+version = "0.2.4"
+
+[[deps.CommonSubexpressions]]
+deps = ["MacroTools"]
+git-tree-sha1 = "cda2cfaebb4be89c9084adaca7dd7333369715c5"
+uuid = "bbf7d656-a473-5ed7-a52c-81e309532950"
+version = "0.3.1"
+
+[[deps.Compat]]
+deps = ["TOML", "UUIDs"]
+git-tree-sha1 = "8ae8d32e09f0dcf42a36b90d4e17f5dd2e4c4215"
+uuid = "34da2185-b29b-5c13-b0c7-acf172513d20"
+version = "4.16.0"
+weakdeps = ["Dates", "LinearAlgebra"]
+
+    [deps.Compat.extensions]
+    CompatLinearAlgebraExt = "LinearAlgebra"
+
+[[deps.CompilerSupportLibraries_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae"
+version = "1.1.1+0"
+
+[[deps.CompositionsBase]]
+git-tree-sha1 = "802bb88cd69dfd1509f6670416bd4434015693ad"
+uuid = "a33af91c-f02d-484b-be07-31d278c5ca2b"
+version = "0.1.2"
+weakdeps = ["InverseFunctions"]
+
+    [deps.CompositionsBase.extensions]
+    CompositionsBaseInverseFunctionsExt = "InverseFunctions"
+
+[[deps.ConcurrentUtilities]]
+deps = ["Serialization", "Sockets"]
+git-tree-sha1 = "d9d26935a0bcffc87d2613ce14c527c99fc543fd"
+uuid = "f0e56b4a-5159-44fe-b623-3e5288b988bb"
+version = "2.5.0"
+
+[[deps.ConstructionBase]]
+git-tree-sha1 = "76219f1ed5771adbb096743bff43fb5fdd4c1157"
+uuid = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
+version = "1.5.8"
+
+    [deps.ConstructionBase.extensions]
+    ConstructionBaseIntervalSetsExt = "IntervalSets"
+    ConstructionBaseLinearAlgebraExt = "LinearAlgebra"
+    ConstructionBaseStaticArraysExt = "StaticArrays"
+
+    [deps.ConstructionBase.weakdeps]
+    IntervalSets = "8197267c-284f-5f27-9208-e0e47529a953"
+    LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[[deps.Contour]]
+git-tree-sha1 = "439e35b0b36e2e5881738abc8857bd92ad6ff9a8"
+uuid = "d38c429a-6771-53c6-b99e-75d170b6e991"
+version = "0.6.3"
+
+[[deps.DataAPI]]
+git-tree-sha1 = "abe83f3a2f1b857aac70ef8b269080af17764bbe"
+uuid = "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a"
+version = "1.16.0"
+
+[[deps.DataStructures]]
+deps = ["Compat", "InteractiveUtils", "OrderedCollections"]
+git-tree-sha1 = "4e1fe97fdaed23e9dc21d4d664bea76b65fc50a0"
+uuid = "864edb3b-99cc-5e75-8d2d-829cb0a9cfe8"
+version = "0.18.22"
+
+[[deps.Dates]]
+deps = ["Printf"]
+uuid = "ade2ca70-3891-5945-98fb-dc099432e06a"
+version = "1.11.0"
+
+[[deps.Dbus_jll]]
+deps = ["Artifacts", "Expat_jll", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "473e9afc9cf30814eb67ffa5f2db7df82c3ad9fd"
+uuid = "ee1fde0b-3d02-5ea6-8484-8dfef6360eab"
+version = "1.16.2+0"
+
+[[deps.DelimitedFiles]]
+deps = ["Mmap"]
+git-tree-sha1 = "9e2f36d3c96a820c678f2f1f1782582fcf685bae"
+uuid = "8bb1440f-4735-579b-a4ab-409b98df4dab"
+version = "1.9.1"
+
+[[deps.DiffResults]]
+deps = ["StaticArraysCore"]
+git-tree-sha1 = "782dd5f4561f5d267313f23853baaaa4c52ea621"
+uuid = "163ba53b-c6d8-5494-b064-1a9d43ac40c5"
+version = "1.1.0"
+
+[[deps.DiffRules]]
+deps = ["IrrationalConstants", "LogExpFunctions", "NaNMath", "Random", "SpecialFunctions"]
+git-tree-sha1 = "23163d55f885173722d1e4cf0f6110cdbaf7e272"
+uuid = "b552c78f-8df3-52c6-915a-8e097449b14b"
+version = "1.15.1"
+
+[[deps.Distances]]
+deps = ["LinearAlgebra", "Statistics", "StatsAPI"]
+git-tree-sha1 = "c7e3a542b999843086e2f29dac96a618c105be1d"
+uuid = "b4f34e82-e78d-54a5-968a-f98e89d6e8f7"
+version = "0.10.12"
+weakdeps = ["ChainRulesCore", "SparseArrays"]
+
+    [deps.Distances.extensions]
+    DistancesChainRulesCoreExt = "ChainRulesCore"
+    DistancesSparseArraysExt = "SparseArrays"
+
+[[deps.Distributed]]
+deps = ["Random", "Serialization", "Sockets"]
+uuid = "8ba89e20-285c-5b6f-9357-94700520ee1b"
+version = "1.11.0"
+
+[[deps.DocStringExtensions]]
+git-tree-sha1 = "e7b7e6f178525d17c720ab9c081e4ef04429f860"
+uuid = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
+version = "0.9.4"
+
+[[deps.Downloads]]
+deps = ["ArgTools", "FileWatching", "LibCURL", "NetworkOptions"]
+uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+version = "1.6.0"
+
+[[deps.EpollShim_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "8a4be429317c42cfae6a7fc03c31bad1970c310d"
+uuid = "2702e6a9-849d-5ed8-8c21-79e8b8f9ee43"
+version = "0.0.20230411+1"
+
+[[deps.ExceptionUnwrapping]]
+deps = ["Test"]
+git-tree-sha1 = "d36f682e590a83d63d1c7dbd287573764682d12a"
+uuid = "460bff9d-24e4-43bc-9d9f-a8973cb893f4"
+version = "0.1.11"
+
+[[deps.Expat_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "d55dffd9ae73ff72f1c0482454dcf2ec6c6c4a63"
+uuid = "2e619515-83b5-522b-bb60-26c02a35a201"
+version = "2.6.5+0"
+
+[[deps.FFMPEG]]
+deps = ["FFMPEG_jll"]
+git-tree-sha1 = "53ebe7511fa11d33bec688a9178fac4e49eeee00"
+uuid = "c87230d0-a227-11e9-1b43-d7ebe4e7570a"
+version = "0.4.2"
+
+[[deps.FFMPEG_jll]]
+deps = ["Artifacts", "Bzip2_jll", "FreeType2_jll", "FriBidi_jll", "JLLWrappers", "LAME_jll", "Libdl", "Ogg_jll", "OpenSSL_jll", "Opus_jll", "PCRE2_jll", "Zlib_jll", "libaom_jll", "libass_jll", "libfdk_aac_jll", "libvorbis_jll", "x264_jll", "x265_jll"]
+git-tree-sha1 = "466d45dc38e15794ec7d5d63ec03d776a9aff36e"
+uuid = "b22a6f82-2f65-5046-a5b2-351ab43fb4e5"
+version = "4.4.4+1"
+
+[[deps.FileWatching]]
+uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
+version = "1.11.0"
+
+[[deps.FiniteDiff]]
+deps = ["ArrayInterface", "LinearAlgebra", "Requires", "Setfield", "SparseArrays"]
+git-tree-sha1 = "73d1214fec245096717847c62d389a5d2ac86504"
+uuid = "6a86dc24-6348-571c-b903-95158fe2bd41"
+version = "2.22.0"
+
+    [deps.FiniteDiff.extensions]
+    FiniteDiffBandedMatricesExt = "BandedMatrices"
+    FiniteDiffBlockBandedMatricesExt = "BlockBandedMatrices"
+    FiniteDiffStaticArraysExt = "StaticArrays"
+
+    [deps.FiniteDiff.weakdeps]
+    BandedMatrices = "aae01518-5342-5314-be14-df237901396f"
+    BlockBandedMatrices = "ffab5731-97b5-5995-9138-79e8c1846df0"
+    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[[deps.FixedPointNumbers]]
+deps = ["Statistics"]
+git-tree-sha1 = "05882d6995ae5c12bb5f36dd2ed3f61c98cbb172"
+uuid = "53c48c17-4a7d-5ca2-90c5-79b7896eea93"
+version = "0.8.5"
+
+[[deps.Fontconfig_jll]]
+deps = ["Artifacts", "Bzip2_jll", "Expat_jll", "FreeType2_jll", "JLLWrappers", "Libdl", "Libuuid_jll", "Zlib_jll"]
+git-tree-sha1 = "301b5d5d731a0654825f1f2e906990f7141a106b"
+uuid = "a3f928ae-7b40-5064-980b-68af3947d34b"
+version = "2.16.0+0"
+
+[[deps.Format]]
+git-tree-sha1 = "9c68794ef81b08086aeb32eeaf33531668d5f5fc"
+uuid = "1fa38f19-a742-5d3f-a2b9-30dd87b9d5f8"
+version = "1.3.7"
+
+[[deps.ForwardDiff]]
+deps = ["CommonSubexpressions", "DiffResults", "DiffRules", "LinearAlgebra", "LogExpFunctions", "NaNMath", "Preferences", "Printf", "Random", "SpecialFunctions"]
+git-tree-sha1 = "a2df1b776752e3f344e5116c06d75a10436ab853"
+uuid = "f6369f11-7733-5829-9624-2563aa707210"
+version = "0.10.38"
+
+    [deps.ForwardDiff.extensions]
+    ForwardDiffStaticArraysExt = "StaticArrays"
+
+    [deps.ForwardDiff.weakdeps]
+    StaticArrays = "90137ffa-7385-5640-81b9-e52037218182"
+
+[[deps.FreeType2_jll]]
+deps = ["Artifacts", "Bzip2_jll", "JLLWrappers", "Libdl", "Zlib_jll"]
+git-tree-sha1 = "2c5512e11c791d1baed2049c5652441b28fc6a31"
+uuid = "d7e528f0-a631-5988-bf34-fe36492bcfd7"
+version = "2.13.4+0"
+
+[[deps.FriBidi_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "7a214fdac5ed5f59a22c2d9a885a16da1c74bbc7"
+uuid = "559328eb-81f9-559d-9380-de523a88c83c"
+version = "1.0.17+0"
+
+[[deps.Future]]
+deps = ["Random"]
+uuid = "9fa8497b-333b-5362-9e8d-4d0656e87820"
+version = "1.11.0"
+
+[[deps.GLFW_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Libglvnd_jll", "Xorg_libXcursor_jll", "Xorg_libXi_jll", "Xorg_libXinerama_jll", "Xorg_libXrandr_jll", "libdecor_jll", "xkbcommon_jll"]
+git-tree-sha1 = "fcb0584ff34e25155876418979d4c8971243bb89"
+uuid = "0656b61e-2033-5cc2-a64a-77c0f6c09b89"
+version = "3.4.0+2"
+
+[[deps.GR]]
+deps = ["Artifacts", "Base64", "DelimitedFiles", "Downloads", "GR_jll", "HTTP", "JSON", "Libdl", "LinearAlgebra", "Preferences", "Printf", "Random", "Serialization", "Sockets", "TOML", "Tar", "Test", "p7zip_jll"]
+git-tree-sha1 = "3e527447a45901ea392fe12120783ad6ec222803"
+uuid = "28b8d3ca-fb5f-59d9-8090-bfdbd6d07a71"
+version = "0.73.6"
+
+[[deps.GR_jll]]
+deps = ["Artifacts", "Bzip2_jll", "Cairo_jll", "FFMPEG_jll", "Fontconfig_jll", "FreeType2_jll", "GLFW_jll", "JLLWrappers", "JpegTurbo_jll", "Libdl", "Libtiff_jll", "Pixman_jll", "Qt6Base_jll", "Zlib_jll", "libpng_jll"]
+git-tree-sha1 = "182c478a179b267dd7a741b6f8f4c3e0803795d6"
+uuid = "d2c73de3-f751-5644-a686-071e5b155ba9"
+version = "0.73.6+0"
+
+[[deps.Gettext_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "Libiconv_jll", "Pkg", "XML2_jll"]
+git-tree-sha1 = "9b02998aba7bf074d14de89f9d37ca24a1a0b046"
+uuid = "78b55507-aeef-58d4-861c-77aaff3498b1"
+version = "0.21.0+0"
+
+[[deps.Glib_jll]]
+deps = ["Artifacts", "Gettext_jll", "JLLWrappers", "Libdl", "Libffi_jll", "Libiconv_jll", "Libmount_jll", "PCRE2_jll", "Zlib_jll"]
+git-tree-sha1 = "b0036b392358c80d2d2124746c2bf3d48d457938"
+uuid = "7746bdde-850d-59dc-9ae8-88ece973131d"
+version = "2.82.4+0"
+
+[[deps.Graphite2_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "8a6dbda1fd736d60cc477d99f2e7a042acfa46e8"
+uuid = "3b182d85-2403-5c21-9c21-1e1f0cc25472"
+version = "1.3.15+0"
+
+[[deps.Grisu]]
+git-tree-sha1 = "53bb909d1151e57e2484c3d1b53e19552b887fb2"
+uuid = "42e2da0e-8278-4e71-bc24-59509adca0fe"
+version = "1.0.2"
+
+[[deps.HTTP]]
+deps = ["Base64", "CodecZlib", "ConcurrentUtilities", "Dates", "ExceptionUnwrapping", "Logging", "LoggingExtras", "MbedTLS", "NetworkOptions", "OpenSSL", "PrecompileTools", "Random", "SimpleBufferStream", "Sockets", "URIs", "UUIDs"]
+git-tree-sha1 = "f93655dc73d7a0b4a368e3c0bce296ae035ad76e"
+uuid = "cd3eb016-35fb-5094-929b-558a96fad6f3"
+version = "1.10.16"
+
+[[deps.HarfBuzz_jll]]
+deps = ["Artifacts", "Cairo_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll", "Graphite2_jll", "JLLWrappers", "Libdl", "Libffi_jll"]
+git-tree-sha1 = "55c53be97790242c29031e5cd45e8ac296dadda3"
+uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
+version = "8.5.0+0"
+
+[[deps.Hyperscript]]
+deps = ["Test"]
+git-tree-sha1 = "179267cfa5e712760cd43dcae385d7ea90cc25a4"
+uuid = "47d2ed2b-36de-50cf-bf87-49c2cf4b8b91"
+version = "0.0.5"
+
+[[deps.HypertextLiteral]]
+deps = ["Tricks"]
+git-tree-sha1 = "7134810b1afce04bbc1045ca1985fbe81ce17653"
+uuid = "ac1192a8-f4b3-4bfe-ba22-af5b92cd3ab2"
+version = "0.9.5"
+
+[[deps.IOCapture]]
+deps = ["Logging", "Random"]
+git-tree-sha1 = "b6d6bfdd7ce25b0f9b2f6b3dd56b2673a66c8770"
+uuid = "b5f81e59-6552-4d32-b1f0-c071b021bf89"
+version = "0.2.5"
+
+[[deps.InteractiveUtils]]
+deps = ["Markdown"]
+uuid = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
+version = "1.11.0"
+
+[[deps.InverseFunctions]]
+git-tree-sha1 = "a779299d77cd080bf77b97535acecd73e1c5e5cb"
+uuid = "3587e190-3f89-42d0-90ee-14403ec27112"
+version = "0.1.17"
+weakdeps = ["Dates", "Test"]
+
+    [deps.InverseFunctions.extensions]
+    InverseFunctionsDatesExt = "Dates"
+    InverseFunctionsTestExt = "Test"
+
+[[deps.IrrationalConstants]]
+git-tree-sha1 = "e2222959fbc6c19554dc15174c81bf7bf3aa691c"
+uuid = "92d709cd-6900-40b7-9082-c6be49f344b6"
+version = "0.2.4"
+
+[[deps.JLFzf]]
+deps = ["REPL", "Random", "fzf_jll"]
+git-tree-sha1 = "82f7acdc599b65e0f8ccd270ffa1467c21cb647b"
+uuid = "1019f520-868f-41f5-a6de-eb00f4b6a39c"
+version = "0.1.11"
+
+[[deps.JLLWrappers]]
+deps = ["Artifacts", "Preferences"]
+git-tree-sha1 = "a007feb38b422fbdab534406aeca1b86823cb4d6"
+uuid = "692b3bcd-3c85-4b1f-b108-f13ce0eb3210"
+version = "1.7.0"
+
+[[deps.JSON]]
+deps = ["Dates", "Mmap", "Parsers", "Unicode"]
+git-tree-sha1 = "31e996f0a15c7b280ba9f76636b3ff9e2ae58c9a"
+uuid = "682c06a0-de6a-54ab-a142-c8b1cf79cde6"
+version = "0.21.4"
+
+[[deps.JpegTurbo_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "eac1206917768cb54957c65a615460d87b455fc1"
+uuid = "aacddb02-875f-59d6-b918-886e6ef4fbf8"
+version = "3.1.1+0"
+
+[[deps.LAME_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "170b660facf5df5de098d866564877e119141cbd"
+uuid = "c1c5ebd0-6772-5130-a774-d5fcae4a789d"
+version = "3.100.2+0"
+
+[[deps.LERC_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "bf36f528eec6634efc60d7ec062008f171071434"
+uuid = "88015f11-f218-50d7-93a8-a6af411a945d"
+version = "3.0.0+1"
+
+[[deps.LLVMOpenMP_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "eb62a3deb62fc6d8822c0c4bef73e4412419c5d8"
+uuid = "1d63c593-3942-5779-bab2-d838dc0a180e"
+version = "18.1.8+0"
+
+[[deps.LZO_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "1c602b1127f4751facb671441ca72715cc95938a"
+uuid = "dd4b983a-f0e5-5f8d-a1b7-129d4a5fb1ac"
+version = "2.10.3+0"
+
+[[deps.LaTeXStrings]]
+git-tree-sha1 = "dda21b8cbd6a6c40d9d02a73230f9d70fed6918c"
+uuid = "b964fa9f-0449-5b57-a5c2-d3ea65f4040f"
+version = "1.4.0"
+
+[[deps.Latexify]]
+deps = ["Format", "InteractiveUtils", "LaTeXStrings", "MacroTools", "Markdown", "OrderedCollections", "Requires"]
+git-tree-sha1 = "cd10d2cc78d34c0e2a3a36420ab607b611debfbb"
+uuid = "23fbe1c1-3f47-55db-b15f-69d7ec21a316"
+version = "0.16.7"
+
+    [deps.Latexify.extensions]
+    DataFramesExt = "DataFrames"
+    SparseArraysExt = "SparseArrays"
+    SymEngineExt = "SymEngine"
+
+    [deps.Latexify.weakdeps]
+    DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+    SparseArrays = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+    SymEngine = "123dc426-2d89-5057-bbad-38513e3affd8"
+
+[[deps.LibCURL]]
+deps = ["LibCURL_jll", "MozillaCACerts_jll"]
+uuid = "b27032c2-a3e7-50c8-80cd-2d36dbcbfd21"
+version = "0.6.4"
+
+[[deps.LibCURL_jll]]
+deps = ["Artifacts", "LibSSH2_jll", "Libdl", "MbedTLS_jll", "Zlib_jll", "nghttp2_jll"]
+uuid = "deac9b47-8bc7-5906-a0fe-35ac56dc84c0"
+version = "8.6.0+0"
+
+[[deps.LibGit2]]
+deps = ["Base64", "LibGit2_jll", "NetworkOptions", "Printf", "SHA"]
+uuid = "76f85450-5226-5b5a-8eaa-529ad045b433"
+version = "1.11.0"
+
+[[deps.LibGit2_jll]]
+deps = ["Artifacts", "LibSSH2_jll", "Libdl", "MbedTLS_jll"]
+uuid = "e37daf67-58a4-590a-8e99-b0245dd2ffc5"
+version = "1.7.2+0"
+
+[[deps.LibSSH2_jll]]
+deps = ["Artifacts", "Libdl", "MbedTLS_jll"]
+uuid = "29816b5a-b9ab-546f-933c-edad1886dfa8"
+version = "1.11.0+1"
+
+[[deps.Libdl]]
+uuid = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
+version = "1.11.0"
+
+[[deps.Libffi_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "27ecae93dd25ee0909666e6835051dd684cc035e"
+uuid = "e9f186c6-92d2-5b65-8a66-fee21dc1b490"
+version = "3.2.2+2"
+
+[[deps.Libglvnd_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libX11_jll", "Xorg_libXext_jll"]
+git-tree-sha1 = "d36c21b9e7c172a44a10484125024495e2625ac0"
+uuid = "7e76a0d4-f3c7-5321-8279-8d96eeed0f29"
+version = "1.7.1+1"
+
+[[deps.Libiconv_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "be484f5c92fad0bd8acfef35fe017900b0b73809"
+uuid = "94ce4f54-9a6c-5748-9c1c-f9c7231a4531"
+version = "1.18.0+0"
+
+[[deps.Libmount_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "a31572773ac1b745e0343fe5e2c8ddda7a37e997"
+uuid = "4b2f31a3-9ecc-558c-b454-b3730dcb73e9"
+version = "2.41.0+0"
+
+[[deps.Libtiff_jll]]
+deps = ["Artifacts", "JLLWrappers", "JpegTurbo_jll", "LERC_jll", "Libdl", "XZ_jll", "Zlib_jll", "Zstd_jll"]
+git-tree-sha1 = "2da088d113af58221c52828a80378e16be7d037a"
+uuid = "89763e89-9b03-5906-acba-b20f662cd828"
+version = "4.5.1+1"
+
+[[deps.Libuuid_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "321ccef73a96ba828cd51f2ab5b9f917fa73945a"
+uuid = "38a345b3-de98-5d2b-a5d3-14cd9215e700"
+version = "2.41.0+0"
+
+[[deps.LineSearches]]
+deps = ["LinearAlgebra", "NLSolversBase", "NaNMath", "Parameters", "Printf"]
+git-tree-sha1 = "e4c3be53733db1051cc15ecf573b1042b3a712a1"
+uuid = "d3d80556-e9d4-5f37-9878-2ab0fcc64255"
+version = "7.3.0"
+
+[[deps.LinearAlgebra]]
+deps = ["Libdl", "OpenBLAS_jll", "libblastrampoline_jll"]
+uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+version = "1.11.0"
+
+[[deps.LogExpFunctions]]
+deps = ["DocStringExtensions", "IrrationalConstants", "LinearAlgebra"]
+git-tree-sha1 = "a2d09619db4e765091ee5c6ffe8872849de0feea"
+uuid = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
+version = "0.3.28"
+
+    [deps.LogExpFunctions.extensions]
+    LogExpFunctionsChainRulesCoreExt = "ChainRulesCore"
+    LogExpFunctionsChangesOfVariablesExt = "ChangesOfVariables"
+    LogExpFunctionsInverseFunctionsExt = "InverseFunctions"
+
+    [deps.LogExpFunctions.weakdeps]
+    ChainRulesCore = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
+    ChangesOfVariables = "9e997f8a-9a97-42d5-a9f1-ce6bfc15e2c0"
+    InverseFunctions = "3587e190-3f89-42d0-90ee-14403ec27112"
+
+[[deps.Logging]]
+uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
+version = "1.11.0"
+
+[[deps.LoggingExtras]]
+deps = ["Dates", "Logging"]
+git-tree-sha1 = "f02b56007b064fbfddb4c9cd60161b6dd0f40df3"
+uuid = "e6f89c97-d47a-5376-807f-9c37f3926c36"
+version = "1.1.0"
+
+[[deps.MIMEs]]
+git-tree-sha1 = "c64d943587f7187e751162b3b84445bbbd79f691"
+uuid = "6c6e2e6c-3030-632d-7369-2d6c69616d65"
+version = "1.1.0"
+
+[[deps.MacroTools]]
+git-tree-sha1 = "1e0228a030642014fe5cfe68c2c0a818f9e3f522"
+uuid = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
+version = "0.5.16"
+
+[[deps.Markdown]]
+deps = ["Base64"]
+uuid = "d6f4376e-aef5-505a-96c1-9c027394607a"
+version = "1.11.0"
+
+[[deps.MbedTLS]]
+deps = ["Dates", "MbedTLS_jll", "MozillaCACerts_jll", "NetworkOptions", "Random", "Sockets"]
+git-tree-sha1 = "c067a280ddc25f196b5e7df3877c6b226d390aaf"
+uuid = "739be429-bea8-5141-9913-cc70e7f3736d"
+version = "1.1.9"
+
+[[deps.MbedTLS_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "c8ffd9c3-330d-5841-b78e-0817d7145fa1"
+version = "2.28.6+0"
+
+[[deps.Measures]]
+git-tree-sha1 = "c13304c81eec1ed3af7fc20e75fb6b26092a1102"
+uuid = "442fdcdd-2543-5da2-b0f3-8c86c306513e"
+version = "0.3.2"
+
+[[deps.Missings]]
+deps = ["DataAPI"]
+git-tree-sha1 = "ec4f7fbeab05d7747bdf98eb74d130a2a2ed298d"
+uuid = "e1d29d7a-bbdc-5cf2-9ac0-f12de2c33e28"
+version = "1.2.0"
+
+[[deps.Mmap]]
+uuid = "a63ad114-7e13-5084-954f-fe012c677804"
+version = "1.11.0"
+
+[[deps.MozillaCACerts_jll]]
+uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
+version = "2023.12.12"
+
+[[deps.NLSolversBase]]
+deps = ["DiffResults", "Distributed", "FiniteDiff", "ForwardDiff"]
+git-tree-sha1 = "a0b464d183da839699f4c79e7606d9d186ec172c"
+uuid = "d41bc354-129a-5804-8e4c-c37616107c6c"
+version = "7.8.3"
+
+[[deps.NLsolve]]
+deps = ["Distances", "LineSearches", "LinearAlgebra", "NLSolversBase", "Printf", "Reexport"]
+git-tree-sha1 = "019f12e9a1a7880459d0173c182e6a99365d7ac1"
+uuid = "2774e3e8-f4cf-5e23-947b-6d7e65073b56"
+version = "4.5.1"
+
+[[deps.NaNMath]]
+deps = ["OpenLibm_jll"]
+git-tree-sha1 = "030ea22804ef91648f29b7ad3fc15fa49d0e6e71"
+uuid = "77ba4419-2d1f-58cd-9bb1-8ffee604a2e3"
+version = "1.0.3"
+
+[[deps.NetworkOptions]]
+uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
+version = "1.2.0"
+
+[[deps.Ogg_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "887579a3eb005446d514ab7aeac5d1d027658b8f"
+uuid = "e7412a2a-1a6e-54c0-be00-318e2571c051"
+version = "1.3.5+1"
+
+[[deps.OpenBLAS_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
+uuid = "4536629a-c528-5b80-bd46-f80d51c5b363"
+version = "0.3.27+1"
+
+[[deps.OpenLibm_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "05823500-19ac-5b8b-9628-191a04bc5112"
+version = "0.8.5+0"
+
+[[deps.OpenSSL]]
+deps = ["BitFlags", "Dates", "MozillaCACerts_jll", "OpenSSL_jll", "Sockets"]
+git-tree-sha1 = "38cb508d080d21dc1128f7fb04f20387ed4c0af4"
+uuid = "4d8831e6-92b7-49fb-bdf8-b643e874388c"
+version = "1.4.3"
+
+[[deps.OpenSSL_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "9216a80ff3682833ac4b733caa8c00390620ba5d"
+uuid = "458c3c95-2e84-50aa-8efc-19380b2a3a95"
+version = "3.5.0+0"
+
+[[deps.OpenSpecFun_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "1346c9208249809840c91b26703912dff463d335"
+uuid = "efe28fd5-8261-553b-a9e1-b2916fc3738e"
+version = "0.5.6+0"
+
+[[deps.Opus_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "6703a85cb3781bd5909d48730a67205f3f31a575"
+uuid = "91d4177d-7536-5919-b921-800302f37372"
+version = "1.3.3+0"
+
+[[deps.OrderedCollections]]
+git-tree-sha1 = "cc4054e898b852042d7b503313f7ad03de99c3dd"
+uuid = "bac558e1-5e72-5ebc-8fee-abe8a469f55d"
+version = "1.8.0"
+
+[[deps.PCRE2_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "efcefdf7-47ab-520b-bdef-62a2eaa19f15"
+version = "10.42.0+1"
+
+[[deps.Pango_jll]]
+deps = ["Artifacts", "Cairo_jll", "Fontconfig_jll", "FreeType2_jll", "FriBidi_jll", "Glib_jll", "HarfBuzz_jll", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "3b31172c032a1def20c98dae3f2cdc9d10e3b561"
+uuid = "36c8627f-9965-5494-a995-c6b170f724f3"
+version = "1.56.1+0"
+
+[[deps.Parameters]]
+deps = ["OrderedCollections", "UnPack"]
+git-tree-sha1 = "34c0e9ad262e5f7fc75b10a9952ca7692cfc5fbe"
+uuid = "d96e819e-fc66-5662-9728-84c9c7592b0a"
+version = "0.12.3"
+
+[[deps.Parsers]]
+deps = ["Dates", "PrecompileTools", "UUIDs"]
+git-tree-sha1 = "7d2f8f21da5db6a806faf7b9b292296da42b2810"
+uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
+version = "2.8.3"
+
+[[deps.Pixman_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "LLVMOpenMP_jll", "Libdl"]
+git-tree-sha1 = "db76b1ecd5e9715f3d043cec13b2ec93ce015d53"
+uuid = "30392449-352a-5448-841d-b1acce4e97dc"
+version = "0.44.2+0"
+
+[[deps.Pkg]]
+deps = ["Artifacts", "Dates", "Downloads", "FileWatching", "LibGit2", "Libdl", "Logging", "Markdown", "Printf", "Random", "SHA", "TOML", "Tar", "UUIDs", "p7zip_jll"]
+uuid = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
+version = "1.11.0"
+weakdeps = ["REPL"]
+
+    [deps.Pkg.extensions]
+    REPLExt = "REPL"
+
+[[deps.PlotThemes]]
+deps = ["PlotUtils", "Statistics"]
+git-tree-sha1 = "41031ef3a1be6f5bbbf3e8073f210556daeae5ca"
+uuid = "ccf2f8ad-2431-5c83-bf29-c5338b663b6a"
+version = "3.3.0"
+
+[[deps.PlotUtils]]
+deps = ["ColorSchemes", "Colors", "Dates", "PrecompileTools", "Printf", "Random", "Reexport", "StableRNGs", "Statistics"]
+git-tree-sha1 = "3ca9a356cd2e113c420f2c13bea19f8d3fb1cb18"
+uuid = "995b91a9-d308-5afd-9ec6-746e21dbc043"
+version = "1.4.3"
+
+[[deps.Plots]]
+deps = ["Base64", "Contour", "Dates", "Downloads", "FFMPEG", "FixedPointNumbers", "GR", "JLFzf", "JSON", "LaTeXStrings", "Latexify", "LinearAlgebra", "Measures", "NaNMath", "Pkg", "PlotThemes", "PlotUtils", "PrecompileTools", "Printf", "REPL", "Random", "RecipesBase", "RecipesPipeline", "Reexport", "RelocatableFolders", "Requires", "Scratch", "Showoff", "SparseArrays", "Statistics", "StatsBase", "TOML", "UUIDs", "UnicodeFun", "UnitfulLatexify", "Unzip"]
+git-tree-sha1 = "809ba625a00c605f8d00cd2a9ae19ce34fc24d68"
+uuid = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+version = "1.40.13"
+
+    [deps.Plots.extensions]
+    FileIOExt = "FileIO"
+    GeometryBasicsExt = "GeometryBasics"
+    IJuliaExt = "IJulia"
+    ImageInTerminalExt = "ImageInTerminal"
+    UnitfulExt = "Unitful"
+
+    [deps.Plots.weakdeps]
+    FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+    GeometryBasics = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
+    IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
+    ImageInTerminal = "d8c32880-2388-543b-8c61-d9f865259254"
+    Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
+
+[[deps.PlutoUI]]
+deps = ["AbstractPlutoDingetjes", "Base64", "ColorTypes", "Dates", "FixedPointNumbers", "Hyperscript", "HypertextLiteral", "IOCapture", "InteractiveUtils", "JSON", "Logging", "MIMEs", "Markdown", "Random", "Reexport", "URIs", "UUIDs"]
+git-tree-sha1 = "d3de2694b52a01ce61a036f18ea9c0f61c4a9230"
+uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+version = "0.7.62"
+
+[[deps.PrecompileTools]]
+deps = ["Preferences"]
+git-tree-sha1 = "5aa36f7049a63a1528fe8f7c3f2113413ffd4e1f"
+uuid = "aea7be01-6a6a-4083-8856-8a6e6704d82a"
+version = "1.2.1"
+
+[[deps.Preferences]]
+deps = ["TOML"]
+git-tree-sha1 = "9306f6085165d270f7e3db02af26a400d580f5c6"
+uuid = "21216c6a-2e73-6563-6e65-726566657250"
+version = "1.4.3"
+
+[[deps.Printf]]
+deps = ["Unicode"]
+uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
+version = "1.11.0"
+
+[[deps.PtrArrays]]
+git-tree-sha1 = "1d36ef11a9aaf1e8b74dacc6a731dd1de8fd493d"
+uuid = "43287f4e-b6f4-7ad1-bb20-aadabca52c3d"
+version = "1.3.0"
+
+[[deps.Qt6Base_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "Fontconfig_jll", "Glib_jll", "JLLWrappers", "Libdl", "Libglvnd_jll", "OpenSSL_jll", "Vulkan_Loader_jll", "Xorg_libSM_jll", "Xorg_libXext_jll", "Xorg_libXrender_jll", "Xorg_libxcb_jll", "Xorg_xcb_util_cursor_jll", "Xorg_xcb_util_image_jll", "Xorg_xcb_util_keysyms_jll", "Xorg_xcb_util_renderutil_jll", "Xorg_xcb_util_wm_jll", "Zlib_jll", "libinput_jll", "xkbcommon_jll"]
+git-tree-sha1 = "492601870742dcd38f233b23c3ec629628c1d724"
+uuid = "c0090381-4147-56d7-9ebc-da0b1113ec56"
+version = "6.7.1+1"
+
+[[deps.REPL]]
+deps = ["InteractiveUtils", "Markdown", "Sockets", "StyledStrings", "Unicode"]
+uuid = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
+version = "1.11.0"
+
+[[deps.Random]]
+deps = ["SHA"]
+uuid = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+version = "1.11.0"
+
+[[deps.RecipesBase]]
+deps = ["PrecompileTools"]
+git-tree-sha1 = "5c3d09cc4f31f5fc6af001c250bf1278733100ff"
+uuid = "3cdcf5f2-1ef4-517c-9805-6587b60abb01"
+version = "1.3.4"
+
+[[deps.RecipesPipeline]]
+deps = ["Dates", "NaNMath", "PlotUtils", "PrecompileTools", "RecipesBase"]
+git-tree-sha1 = "45cf9fd0ca5839d06ef333c8201714e888486342"
+uuid = "01d81517-befc-4cb6-b9ec-a95719d0359c"
+version = "0.6.12"
+
+[[deps.Reexport]]
+git-tree-sha1 = "45e428421666073eab6f2da5c9d310d99bb12f9b"
+uuid = "189a3867-3050-52da-a836-e630ba90ab69"
+version = "1.2.2"
+
+[[deps.RelocatableFolders]]
+deps = ["SHA", "Scratch"]
+git-tree-sha1 = "ffdaf70d81cf6ff22c2b6e733c900c3321cab864"
+uuid = "05181044-ff0b-4ac5-8273-598c1e38db00"
+version = "1.0.1"
+
+[[deps.Requires]]
+deps = ["UUIDs"]
+git-tree-sha1 = "62389eeff14780bfe55195b7204c0d8738436d64"
+uuid = "ae029012-a4dd-5104-9daa-d747884805df"
+version = "1.3.1"
+
+[[deps.Roots]]
+deps = ["Accessors", "ChainRulesCore", "CommonSolve", "Printf"]
+git-tree-sha1 = "48a7925c1d971b03bb81183b99d82c1dc7a3562f"
+uuid = "f2b01f46-fcfa-551c-844a-d8ac1e96c665"
+version = "2.1.8"
+
+    [deps.Roots.extensions]
+    RootsForwardDiffExt = "ForwardDiff"
+    RootsIntervalRootFindingExt = "IntervalRootFinding"
+    RootsSymPyExt = "SymPy"
+    RootsSymPyPythonCallExt = "SymPyPythonCall"
+
+    [deps.Roots.weakdeps]
+    ForwardDiff = "f6369f11-7733-5829-9624-2563aa707210"
+    IntervalRootFinding = "d2bf35a9-74e0-55ec-b149-d360ff49b807"
+    SymPy = "24249f21-da20-56a4-8eb1-6a02cf4ae2e6"
+    SymPyPythonCall = "bc8888f7-b21e-4b7c-a06a-5d9c9496438c"
+
+[[deps.SHA]]
+uuid = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+version = "0.7.0"
+
+[[deps.Scratch]]
+deps = ["Dates"]
+git-tree-sha1 = "3bac05bc7e74a75fd9cba4295cde4045d9fe2386"
+uuid = "6c6a2e73-6563-6170-7368-637461726353"
+version = "1.2.1"
+
+[[deps.Serialization]]
+uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
+version = "1.11.0"
+
+[[deps.Setfield]]
+deps = ["ConstructionBase", "Future", "MacroTools", "StaticArraysCore"]
+git-tree-sha1 = "c5391c6ace3bc430ca630251d02ea9687169ca68"
+uuid = "efcf1570-3423-57d1-acb7-fd33fddbac46"
+version = "1.1.2"
+
+[[deps.Showoff]]
+deps = ["Dates", "Grisu"]
+git-tree-sha1 = "91eddf657aca81df9ae6ceb20b959ae5653ad1de"
+uuid = "992d4aef-0814-514b-bc4d-f2e9a6c4116f"
+version = "1.0.3"
+
+[[deps.SimpleBufferStream]]
+git-tree-sha1 = "f305871d2f381d21527c770d4788c06c097c9bc1"
+uuid = "777ac1f9-54b0-4bf8-805c-2214025038e7"
+version = "1.2.0"
+
+[[deps.Sockets]]
+uuid = "6462fe0b-24de-5631-8697-dd941f90decc"
+version = "1.11.0"
+
+[[deps.SortingAlgorithms]]
+deps = ["DataStructures"]
+git-tree-sha1 = "66e0a8e672a0bdfca2c3f5937efb8538b9ddc085"
+uuid = "a2af1166-a08f-5f64-846c-94a0d3cef48c"
+version = "1.2.1"
+
+[[deps.SparseArrays]]
+deps = ["Libdl", "LinearAlgebra", "Random", "Serialization", "SuiteSparse_jll"]
+uuid = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
+version = "1.11.0"
+
+[[deps.SpecialFunctions]]
+deps = ["IrrationalConstants", "LogExpFunctions", "OpenLibm_jll", "OpenSpecFun_jll"]
+git-tree-sha1 = "41852b8679f78c8d8961eeadc8f62cef861a52e3"
+uuid = "276daf66-3868-5448-9aa4-cd146d93841b"
+version = "2.5.1"
+weakdeps = ["ChainRulesCore"]
+
+    [deps.SpecialFunctions.extensions]
+    SpecialFunctionsChainRulesCoreExt = "ChainRulesCore"
+
+[[deps.StableRNGs]]
+deps = ["Random"]
+git-tree-sha1 = "95af145932c2ed859b63329952ce8d633719f091"
+uuid = "860ef19b-820b-49d6-a774-d7a799459cd3"
+version = "1.0.3"
+
+[[deps.StaticArraysCore]]
+git-tree-sha1 = "192954ef1208c7019899fbf8049e717f92959682"
+uuid = "1e83bf80-4336-4d27-bf5d-d5a4f845583c"
+version = "1.4.3"
+
+[[deps.Statistics]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "ae3bb1eb3bba077cd276bc5cfc337cc65c3075c0"
+uuid = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
+version = "1.11.1"
+weakdeps = ["SparseArrays"]
+
+    [deps.Statistics.extensions]
+    SparseArraysExt = ["SparseArrays"]
+
+[[deps.StatsAPI]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "1ff449ad350c9c4cbc756624d6f8a8c3ef56d3ed"
+uuid = "82ae8749-77ed-4fe6-ae5f-f523153014b0"
+version = "1.7.0"
+
+[[deps.StatsBase]]
+deps = ["AliasTables", "DataAPI", "DataStructures", "LinearAlgebra", "LogExpFunctions", "Missings", "Printf", "Random", "SortingAlgorithms", "SparseArrays", "Statistics", "StatsAPI"]
+git-tree-sha1 = "29321314c920c26684834965ec2ce0dacc9cf8e5"
+uuid = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
+version = "0.34.4"
+
+[[deps.StyledStrings]]
+uuid = "f489334b-da3d-4c2e-b8f0-e476e12c162b"
+version = "1.11.0"
+
+[[deps.SuiteSparse]]
+deps = ["Libdl", "LinearAlgebra", "Serialization", "SparseArrays"]
+uuid = "4607b0f0-06f3-5cda-b6b1-a6196a1729e9"
+
+[[deps.SuiteSparse_jll]]
+deps = ["Artifacts", "Libdl", "libblastrampoline_jll"]
+uuid = "bea87d4a-7f5b-5778-9afe-8cc45184846c"
+version = "7.7.0+0"
+
+[[deps.TOML]]
+deps = ["Dates"]
+uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+version = "1.0.3"
+
+[[deps.Tar]]
+deps = ["ArgTools", "SHA"]
+uuid = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
+version = "1.10.0"
+
+[[deps.TensorCore]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "1feb45f88d133a655e001435632f019a9a1bcdb6"
+uuid = "62fd8b95-f654-4bbd-a8a5-9c27f68ccd50"
+version = "0.1.1"
+
+[[deps.Test]]
+deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
+uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+version = "1.11.0"
+
+[[deps.TranscodingStreams]]
+git-tree-sha1 = "0c45878dcfdcfa8480052b6ab162cdd138781742"
+uuid = "3bb67fe8-82b1-5028-8e26-92a6c54297fa"
+version = "0.11.3"
+
+[[deps.Tricks]]
+git-tree-sha1 = "6cae795a5a9313bbb4f60683f7263318fc7d1505"
+uuid = "410a4b4d-49e4-4fbc-ab6d-cb71b17b3775"
+version = "0.1.10"
+
+[[deps.URIs]]
+git-tree-sha1 = "cbbebadbcc76c5ca1cc4b4f3b0614b3e603b5000"
+uuid = "5c2747f8-b7ea-4ff2-ba2e-563bfd36b1d4"
+version = "1.5.2"
+
+[[deps.UUIDs]]
+deps = ["Random", "SHA"]
+uuid = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
+version = "1.11.0"
+
+[[deps.UnPack]]
+git-tree-sha1 = "387c1f73762231e86e0c9c5443ce3b4a0a9a0c2b"
+uuid = "3a884ed6-31ef-47d7-9d2a-63182c4928ed"
+version = "1.0.2"
+
+[[deps.Unicode]]
+uuid = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
+version = "1.11.0"
+
+[[deps.UnicodeFun]]
+deps = ["REPL"]
+git-tree-sha1 = "53915e50200959667e78a92a418594b428dffddf"
+uuid = "1cfade01-22cf-5700-b092-accc4b62d6e1"
+version = "0.4.1"
+
+[[deps.Unitful]]
+deps = ["Dates", "LinearAlgebra", "Random"]
+git-tree-sha1 = "c0667a8e676c53d390a09dc6870b3d8d6650e2bf"
+uuid = "1986cc42-f94f-5a68-af5c-568840ba703d"
+version = "1.22.0"
+weakdeps = ["ConstructionBase", "InverseFunctions"]
+
+    [deps.Unitful.extensions]
+    ConstructionBaseUnitfulExt = "ConstructionBase"
+    InverseFunctionsUnitfulExt = "InverseFunctions"
+
+[[deps.UnitfulLatexify]]
+deps = ["LaTeXStrings", "Latexify", "Unitful"]
+git-tree-sha1 = "975c354fcd5f7e1ddcc1f1a23e6e091d99e99bc8"
+uuid = "45397f5d-5981-4c77-b2b3-fc36d6e9b728"
+version = "1.6.4"
+
+[[deps.Unzip]]
+git-tree-sha1 = "ca0969166a028236229f63514992fc073799bb78"
+uuid = "41fe7b60-77ed-43a1-b4f0-825fd5a5650d"
+version = "0.2.0"
+
+[[deps.Vulkan_Loader_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Wayland_jll", "Xorg_libX11_jll", "Xorg_libXrandr_jll", "xkbcommon_jll"]
+git-tree-sha1 = "2f0486047a07670caad3a81a075d2e518acc5c59"
+uuid = "a44049a8-05dd-5a78-86c9-5fde0876e88c"
+version = "1.3.243+0"
+
+[[deps.Wayland_jll]]
+deps = ["Artifacts", "EpollShim_jll", "Expat_jll", "JLLWrappers", "Libdl", "Libffi_jll", "Pkg", "XML2_jll"]
+git-tree-sha1 = "85c7811eddec9e7f22615371c3cc81a504c508ee"
+uuid = "a2964d1f-97da-50d4-b82a-358c7fce9d89"
+version = "1.21.0+2"
+
+[[deps.Wayland_protocols_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "5db3e9d307d32baba7067b13fc7b5aa6edd4a19a"
+uuid = "2381bf8a-dfd0-557d-9999-79630e7b1b91"
+version = "1.36.0+0"
+
+[[deps.XML2_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Libiconv_jll", "Zlib_jll"]
+git-tree-sha1 = "b8b243e47228b4a3877f1dd6aee0c5d56db7fcf4"
+uuid = "02c8fc9c-b97f-50b9-bbe4-9be30ff0a78a"
+version = "2.13.6+1"
+
+[[deps.XZ_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "fee71455b0aaa3440dfdd54a9a36ccef829be7d4"
+uuid = "ffd25f8a-64ca-5728-b0f7-c24cf3aae800"
+version = "5.8.1+0"
+
+[[deps.Xorg_libICE_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "a3ea76ee3f4facd7a64684f9af25310825ee3668"
+uuid = "f67eecfb-183a-506d-b269-f58e52b52d7c"
+version = "1.1.2+0"
+
+[[deps.Xorg_libSM_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libICE_jll"]
+git-tree-sha1 = "9c7ad99c629a44f81e7799eb05ec2746abb5d588"
+uuid = "c834827a-8449-5923-a945-d239c165b7dd"
+version = "1.2.6+0"
+
+[[deps.Xorg_libX11_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libxcb_jll", "Xorg_xtrans_jll"]
+git-tree-sha1 = "b5899b25d17bf1889d25906fb9deed5da0c15b3b"
+uuid = "4f6342f7-b3d2-589e-9d20-edeb45f2b2bc"
+version = "1.8.12+0"
+
+[[deps.Xorg_libXau_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "aa1261ebbac3ccc8d16558ae6799524c450ed16b"
+uuid = "0c0b7dd1-d40b-584c-a123-a41640f87eec"
+version = "1.0.13+0"
+
+[[deps.Xorg_libXcursor_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libXfixes_jll", "Xorg_libXrender_jll"]
+git-tree-sha1 = "6c74ca84bbabc18c4547014765d194ff0b4dc9da"
+uuid = "935fb764-8cf2-53bf-bb30-45bb1f8bf724"
+version = "1.2.4+0"
+
+[[deps.Xorg_libXdmcp_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "52858d64353db33a56e13c341d7bf44cd0d7b309"
+uuid = "a3789734-cfe1-5b06-b2d0-1dd0d9d62d05"
+version = "1.1.6+0"
+
+[[deps.Xorg_libXext_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libX11_jll"]
+git-tree-sha1 = "a4c0ee07ad36bf8bbce1c3bb52d21fb1e0b987fb"
+uuid = "1082639a-0dae-5f34-9b06-72781eeb8cb3"
+version = "1.3.7+0"
+
+[[deps.Xorg_libXfixes_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libX11_jll"]
+git-tree-sha1 = "9caba99d38404b285db8801d5c45ef4f4f425a6d"
+uuid = "d091e8ba-531a-589c-9de9-94069b037ed8"
+version = "6.0.1+0"
+
+[[deps.Xorg_libXi_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libXext_jll", "Xorg_libXfixes_jll"]
+git-tree-sha1 = "a376af5c7ae60d29825164db40787f15c80c7c54"
+uuid = "a51aa0fd-4e3c-5386-b890-e753decda492"
+version = "1.8.3+0"
+
+[[deps.Xorg_libXinerama_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libXext_jll"]
+git-tree-sha1 = "a5bc75478d323358a90dc36766f3c99ba7feb024"
+uuid = "d1454406-59df-5ea1-beac-c340f2130bc3"
+version = "1.1.6+0"
+
+[[deps.Xorg_libXrandr_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libXext_jll", "Xorg_libXrender_jll"]
+git-tree-sha1 = "aff463c82a773cb86061bce8d53a0d976854923e"
+uuid = "ec84b674-ba8e-5d96-8ba1-2a689ba10484"
+version = "1.5.5+0"
+
+[[deps.Xorg_libXrender_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libX11_jll"]
+git-tree-sha1 = "7ed9347888fac59a618302ee38216dd0379c480d"
+uuid = "ea2f1a96-1ddc-540d-b46f-429655e07cfa"
+version = "0.9.12+0"
+
+[[deps.Xorg_libxcb_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libXau_jll", "Xorg_libXdmcp_jll"]
+git-tree-sha1 = "bfcaf7ec088eaba362093393fe11aa141fa15422"
+uuid = "c7cfdc94-dc32-55de-ac96-5a1b8d977c5b"
+version = "1.17.1+0"
+
+[[deps.Xorg_libxkbfile_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libX11_jll"]
+git-tree-sha1 = "e3150c7400c41e207012b41659591f083f3ef795"
+uuid = "cc61e674-0454-545c-8b26-ed2c68acab7a"
+version = "1.1.3+0"
+
+[[deps.Xorg_xcb_util_cursor_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_xcb_util_image_jll", "Xorg_xcb_util_jll", "Xorg_xcb_util_renderutil_jll"]
+git-tree-sha1 = "04341cb870f29dcd5e39055f895c39d016e18ccd"
+uuid = "e920d4aa-a673-5f3a-b3d7-f755a4d47c43"
+version = "0.1.4+0"
+
+[[deps.Xorg_xcb_util_image_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "Xorg_xcb_util_jll"]
+git-tree-sha1 = "0fab0a40349ba1cba2c1da699243396ff8e94b97"
+uuid = "12413925-8142-5f55-bb0e-6d7ca50bb09b"
+version = "0.4.0+1"
+
+[[deps.Xorg_xcb_util_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "Xorg_libxcb_jll"]
+git-tree-sha1 = "e7fd7b2881fa2eaa72717420894d3938177862d1"
+uuid = "2def613f-5ad1-5310-b15b-b15d46f528f5"
+version = "0.4.0+1"
+
+[[deps.Xorg_xcb_util_keysyms_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "Xorg_xcb_util_jll"]
+git-tree-sha1 = "d1151e2c45a544f32441a567d1690e701ec89b00"
+uuid = "975044d2-76e6-5fbe-bf08-97ce7c6574c7"
+version = "0.4.0+1"
+
+[[deps.Xorg_xcb_util_renderutil_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "Xorg_xcb_util_jll"]
+git-tree-sha1 = "dfd7a8f38d4613b6a575253b3174dd991ca6183e"
+uuid = "0d47668e-0667-5a69-a72c-f761630bfb7e"
+version = "0.3.9+1"
+
+[[deps.Xorg_xcb_util_wm_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "Xorg_xcb_util_jll"]
+git-tree-sha1 = "e78d10aab01a4a154142c5006ed44fd9e8e31b67"
+uuid = "c22f9ab0-d5fe-5066-847c-f4bb1cd4e361"
+version = "0.4.1+1"
+
+[[deps.Xorg_xkbcomp_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_libxkbfile_jll"]
+git-tree-sha1 = "801a858fc9fb90c11ffddee1801bb06a738bda9b"
+uuid = "35661453-b289-5fab-8a00-3d9160c6a3a4"
+version = "1.4.7+0"
+
+[[deps.Xorg_xkeyboard_config_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Xorg_xkbcomp_jll"]
+git-tree-sha1 = "00af7ebdc563c9217ecc67776d1bbf037dbcebf4"
+uuid = "33bec58e-1273-512f-9401-5d533626f822"
+version = "2.44.0+0"
+
+[[deps.Xorg_xtrans_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "a63799ff68005991f9d9491b6e95bd3478d783cb"
+uuid = "c5fb5394-a638-5e4d-96e5-b29de1b5cf10"
+version = "1.6.0+0"
+
+[[deps.Zlib_jll]]
+deps = ["Libdl"]
+uuid = "83775a58-1f1d-513f-b197-d71354ab007a"
+version = "1.2.13+1"
+
+[[deps.Zstd_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "446b23e73536f84e8037f5dce465e92275f6a308"
+uuid = "3161d3a3-bdf6-5164-811a-617609db77b4"
+version = "1.5.7+1"
+
+[[deps.eudev_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "gperf_jll"]
+git-tree-sha1 = "431b678a28ebb559d224c0b6b6d01afce87c51ba"
+uuid = "35ca27e7-8b34-5b7f-bca9-bdc33f59eb06"
+version = "3.2.9+0"
+
+[[deps.fzf_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "b6a34e0e0960190ac2a4363a1bd003504772d631"
+uuid = "214eeab7-80f7-51ab-84ad-2988db7cef09"
+version = "0.61.1+0"
+
+[[deps.gperf_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "0ba42241cb6809f1a278d0bcb976e0483c3f1f2d"
+uuid = "1a1c6b14-54f6-533d-8383-74cd7377aa70"
+version = "3.1.1+1"
+
+[[deps.libaom_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "522c1df09d05a71785765d19c9524661234738e9"
+uuid = "a4ae2306-e953-59d6-aa16-d00cac43593b"
+version = "3.11.0+0"
+
+[[deps.libass_jll]]
+deps = ["Artifacts", "Bzip2_jll", "FreeType2_jll", "FriBidi_jll", "HarfBuzz_jll", "JLLWrappers", "Libdl", "Zlib_jll"]
+git-tree-sha1 = "e17c115d55c5fbb7e52ebedb427a0dca79d4484e"
+uuid = "0ac62f75-1d6f-5e53-bd7c-93b484bb37c0"
+version = "0.15.2+0"
+
+[[deps.libblastrampoline_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "8e850b90-86db-534c-a0d3-1478176c7d93"
+version = "5.11.0+0"
+
+[[deps.libdecor_jll]]
+deps = ["Artifacts", "Dbus_jll", "JLLWrappers", "Libdl", "Libglvnd_jll", "Pango_jll", "Wayland_jll", "xkbcommon_jll"]
+git-tree-sha1 = "9bf7903af251d2050b467f76bdbe57ce541f7f4f"
+uuid = "1183f4f0-6f2a-5f1a-908b-139f9cdfea6f"
+version = "0.2.2+0"
+
+[[deps.libevdev_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "141fe65dc3efabb0b1d5ba74e91f6ad26f84cc22"
+uuid = "2db6ffa8-e38f-5e21-84af-90c45d0032cc"
+version = "1.11.0+0"
+
+[[deps.libfdk_aac_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl"]
+git-tree-sha1 = "8a22cf860a7d27e4f3498a0fe0811a7957badb38"
+uuid = "f638f0a6-7fb0-5443-88ba-1cc74229b280"
+version = "2.0.3+0"
+
+[[deps.libinput_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg", "eudev_jll", "libevdev_jll", "mtdev_jll"]
+git-tree-sha1 = "ad50e5b90f222cfe78aa3d5183a20a12de1322ce"
+uuid = "36db933b-70db-51c0-b978-0f229ee0e533"
+version = "1.18.0+0"
+
+[[deps.libpng_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Zlib_jll"]
+git-tree-sha1 = "068dfe202b0a05b8332f1e8e6b4080684b9c7700"
+uuid = "b53b4c65-9356-5827-b1ea-8c7a1a84506f"
+version = "1.6.47+0"
+
+[[deps.libvorbis_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Ogg_jll", "Pkg"]
+git-tree-sha1 = "490376214c4721cdaca654041f635213c6165cb3"
+uuid = "f27f6e37-5d2b-51aa-960f-b287f2bc3b7a"
+version = "1.3.7+2"
+
+[[deps.mtdev_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "814e154bdb7be91d78b6802843f76b6ece642f11"
+uuid = "009596ad-96f7-51b1-9f1b-5ce2d5e8a71e"
+version = "1.1.6+0"
+
+[[deps.nghttp2_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "8e850ede-7688-5339-a07c-302acd2aaf8d"
+version = "1.59.0+0"
+
+[[deps.p7zip_jll]]
+deps = ["Artifacts", "Libdl"]
+uuid = "3f19e933-33d8-53b3-aaab-bd5110c3b7a0"
+version = "17.4.0+2"
+
+[[deps.x264_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "4fea590b89e6ec504593146bf8b988b2c00922b2"
+uuid = "1270edf5-f2f9-52d2-97e9-ab00b5d0237a"
+version = "2021.5.5+0"
+
+[[deps.x265_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "ee567a171cce03570d77ad3a43e90218e38937a9"
+uuid = "dfaa095f-4041-5dcd-9319-2fabd8486b76"
+version = "3.5.0+0"
+
+[[deps.xkbcommon_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Wayland_jll", "Wayland_protocols_jll", "Xorg_libxcb_jll", "Xorg_xkeyboard_config_jll"]
+git-tree-sha1 = "c950ae0a3577aec97bfccf3381f66666bc416729"
+uuid = "d8fb68d0-12a3-5cfd-a85a-d49703b185fd"
+version = "1.8.1+0"
+"""
+
+# ╔═╡ Cell order:
+# ╟─cf7f9203-53c5-4ebf-8cdb-9ae0b947cbe6
+# ╟─46610522-afb3-4245-8432-549a178bc1c6
+# ╟─e004abc9-3a10-4987-998e-bd48671779f4
+# ╟─d579e509-76e5-4fc1-a9c4-021cde3040b2
+# ╟─89fa214c-29e3-4b6c-be2a-27dea6108a7c
+# ╠═1206dd40-b43a-4a8f-896e-9e1716d331b5
+# ╟─f39cdf3d-4df8-4b5f-a8aa-993959e8b3a7
+# ╟─04659b96-16eb-44a2-a410-b2f784941b73
+# ╟─ec765514-563e-4745-8728-4647b0102c64
+# ╟─9397a936-09f3-4a98-9b3b-45504e8c9450
+# ╟─7b0c3510-cc80-4db7-97cd-ecef42d80ae8
+# ╟─228d61ce-1c20-4ede-be3a-805dc1279f06
+# ╠═de39af04-f7d0-478c-9029-d54876cd3fff
+# ╟─d3442470-c30d-4cd9-b502-c10e76dd0c94
+# ╟─8bcd0bc7-67e3-4c5f-a245-b7066f35e450
+# ╟─16c7778c-f6c8-43be-93aa-a87fe8ed0231
+# ╟─43a87dfe-7161-41d3-900b-1c6052424fd7
+# ╟─f7ab358b-6bd7-4e23-bfaf-71433a6c1529
+# ╠═56dda227-0d41-480a-b699-c4a23a9d473d
+# ╟─38a66945-ace2-4237-bfe4-cbec75334d0c
+# ╟─353d752c-5f19-4b8d-937b-7957cd93187a
+# ╟─005f3a2c-49af-4521-83f5-1326672e3cb1
+# ╟─25f153d6-978e-4600-ad45-d3eeb177b0f5
+# ╟─968e60ec-9a37-4f19-aa61-66dda6d476af
+# ╠═7944e30b-1027-4e2f-84d7-0f181a0ee3f2
+# ╟─42a107a7-9580-4cf6-b5f4-e4eea839c347
+# ╠═02cb42da-8f6b-4e5d-ba7d-4398fb6d3980
+# ╟─236bca72-777c-4af6-a774-52d62cad7f4b
+# ╠═362ef2e9-a25e-4893-a1b9-5f0c48f2e654
+# ╟─6c25997a-4416-4f44-953b-10317762308f
+# ╠═980c0806-20ee-4e24-a4d0-381014629b84
+# ╟─46951107-d3df-4c91-803b-c1c01a32ee85
+# ╟─dfb9a3f7-101a-43f8-a81c-6ee0c94d2817
+# ╟─c4e84845-4856-46bf-9374-f999b9ed1000
+# ╠═55d01383-5a2e-4a0b-9b75-d6a88dadeaff
+# ╟─31ceae5c-0f34-460e-9948-8e65e2cbdd56
+# ╠═c162422f-01c5-4ace-b580-4a1f7a162af5
+# ╟─329b7bfc-86dd-4312-8323-9627c9e9a17b
+# ╠═14f13a96-92db-4ba1-9034-5d807edf30d2
+# ╟─463422ed-d182-40d2-9b9c-a677c8486951
+# ╠═674c9c17-db7c-4d37-b152-c0ef4eede8da
+# ╠═9afb8fce-a3a4-4513-ab74-dac3d11fce35
+# ╟─e8caf112-73c6-4338-a625-0e365fd776ec
+# ╠═e3856642-2109-49b6-b2fd-ce6524b2bbdc
+# ╟─5e0cc28f-6dfb-4c90-8979-418c93548084
+# ╠═ad0d9818-b39e-4134-93a8-4605d7f1923b
+# ╠═41bc79c1-0f36-4d3e-a01f-d3145ff9d5b2
+# ╟─cb85dcf9-9239-4adb-945c-d1eef172350f
+# ╟─d84f09c7-43b8-415f-92b5-6dff03a0392a
+# ╟─a1000001-0000-4000-8000-000000000001
+# ╠═a1000001-0000-4000-8000-000000000002
+# ╠═a1000001-0000-4000-8000-000000000003
+# ╟─8fd0c8b2-3acd-4e3f-ac3b-7ee3794e0c81
+# ╟─a2000001-0000-4000-8000-000000000001
+# ╠═a2000001-0000-4000-8000-000000000002
+# ╠═a2000001-0000-4000-8000-000000000003
+# ╟─a2000001-0000-4000-8000-000000000004
+# ╟─3be34b2a-3752-44a1-aaf2-3647896d9c9e
+# ╟─a3000001-0000-4000-8000-000000000001
+# ╠═a3000001-0000-4000-8000-000000000002
+# ╟─547e2260-633e-4b63-9735-5bc11721bbf7
+# ╟─a4000001-0000-4000-8000-000000000001
+# ╠═a4000001-0000-4000-8000-000000000002
+# ╟─535082de-ea95-4a45-8f43-0016919e450c
+# ╟─a5000001-0000-4000-8000-000000000001
+# ╠═a5000001-0000-4000-8000-000000000002
+# ╟─6a857c08-ee35-4731-b2d2-1477f7cf7a90
+# ╟─00000000-0000-0000-0000-000000000001
+# ╟─00000000-0000-0000-0000-000000000002
